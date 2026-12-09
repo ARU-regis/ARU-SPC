@@ -1,0 +1,1737 @@
+<script>
+  // =========================================================================
+  // 1. ข้อมูลโครงสร้างแบบประเมิน (2 ด้าน, 8 หัวข้อย่อย, 25 ข้อย่อย, เต็ม 100 คะแนน)
+  // =========================================================================
+  const EVALUATION_RUBRIC = [
+    {
+      partId: 'part_1',
+      partNo: '1',
+      title: '1. ด้านการปฏิบัติงาน',
+      maxScore: 60,
+      badgeClass: 'bg-blue-900 text-white',
+      accentBorder: 'border-blue-200',
+      accentBg: 'bg-blue-50/70',
+      sections: [
+        {
+          sectionKey: 'sum_1_1',
+          code: '1.1',
+          title: '1.1 การปฏิบัติหน้าที่ครู',
+          maxScore: 20,
+          items: [
+            { key: 'q1_1_1', no: '1)', text: 'มุ่งมั่นพัฒนาผู้เรียนด้วย จิตวิญญาณความเป็นครู' },
+            { key: 'q1_1_2', no: '2)', text: 'ส่งเสริมการเรียนรู้ เอาใจใส่ และยอมรับความ แตกต่างของผู้เรียนแต่ละ บุคคล' },
+            { key: 'q1_1_3', no: '3)', text: 'สร้างแรงบันดาลใจผู้เรียน ให้เป็นผู้ใฝ่เรียนรู้ และผู้สร้าง นวัตกรรม' },
+            { key: 'q1_1_4', no: '4)', text: 'พัฒนาตนเองให้มีความ รอบรู้ ทันสมัยและทันต่อ การเปลี่ยนแปลง' },
+            { key: 'q1_1_5', no: '5)', text: 'ประพฤติตน เป็นแบบอย่างที่ดี มีคุณธรรม จริยธรรม และมี ความเป็นพลเมืองที่เข้มแข็ง' }
+          ]
+        },
+        {
+          sectionKey: 'sum_1_2',
+          code: '1.2',
+          title: '1.2 การจัดการเรียนรู้',
+          maxScore: 24,
+          items: [
+            { key: 'q1_2_1', no: '1)', text: 'พัฒนาหลักสูตร สถานศึกษา การจัดการ เรียนรู้ สื่อ การวัดและ ประเมินผลการเรียนรู้' },
+            { key: 'q1_2_2', no: '2)', text: 'บูรณาการความรู้และ ศาสตร์การสอนในการ วางแผนและจัดการเรียนรู้ที่ สามารถพัฒนาผู้เรียนให้มี ปัญญารู้คิด และมีความเป็น นวัตกร' },
+            { key: 'q1_2_3', no: '3)', text: 'จัดกิจกรรมและสร้าง บรรยากาศการเรียนรู้ให้ ผู้เรียนมีความสุขในการเรียน โดยตระหนักถึงสุขภาวะของ ผู้เรียน' },
+            { key: 'q1_2_4', no: '4)', text: 'ดูแล ช่วยเหลือ และ พัฒนาผู้เรียนเป็นรายบุคคล ตามศักยภาพ สามารถรายงาน ผลการพัฒนาคุณภาพผู้เรียน ได้อย่างเป็นระบบ' },
+            { key: 'q1_2_5', no: '5)', text: 'วิจัย สร้างนวัตกรรม และ ประยุกต์ใช้เทคโนโลยีดิจิทัล ให้เกิดประโยชน์ ต่อการเรียนรู้ของผู้เรียน' },
+            { key: 'q1_2_6', no: '6)', text: 'ปฏิบัติงานร่วมกับผู้อื่น อย่างสร้างสรรค์และมีส่วน ร่วมในกิจกรรมวิชาชีพ' }
+          ]
+        },
+        {
+          sectionKey: 'sum_1_3',
+          code: '1.3',
+          title: '1.3 ความสัมพันธ์กับผู้ปกครองและชุมชน',
+          maxScore: 16,
+          items: [
+            { key: 'q1_3_1', no: '1)', text: 'สื่อสารและร่วมมือกับ ผู้ปกครองในการพัฒนาและ แก้ปัญหาผู้เรียนให้มี คุณลักษณะที่พึงประสงค์' },
+            { key: 'q1_3_2', no: '2)', text: 'เข้าร่วมกิจกรรม การสร้างเครือข่าย ความร่วมมือของสถานศึกษากับ ผู้ปกครองและชุมชน เพื่อสนับสนุนการเรียนรู้ที่มี คุณภาพของผู้เรียน' },
+            { key: 'q1_3_3', no: '3)', text: 'ร่วมมือกับสถานศึกษาใน การศึกษาและเข้าถึงบริบท ของชุมชน และสามารถอยู่ ร่วมกันบนพื้นฐานความ แตกต่างทางวัฒนธรรม' },
+            { key: 'q1_3_4', no: '4)', text: 'ส่งเสริม อนุรักษ์ วัฒนธรรม และภูมิปัญญา ท้องถิ่นในบทบาทหน้าที่ของ ตนเองและตามที่ได้รับ มอบหมาย' }
+          ]
+        }
+      ]
+    },
+    {
+      partId: 'part_2',
+      partNo: '2',
+      title: '2. ด้านการปฏิบัติตน',
+      maxScore: 40,
+      badgeClass: 'bg-emerald-700 text-white',
+      accentBorder: 'border-emerald-200',
+      accentBg: 'bg-emerald-50/70',
+      sections: [
+        {
+          sectionKey: 'sum_2_1',
+          code: '2.1',
+          title: '2.1 จรรยาบรรณต่อตนเอง',
+          maxScore: 8,
+          items: [
+            { key: 'q2_1_1', no: '1)', text: 'ปฏิบัติตนตามข้อตกลง กฎ กติกาของโรงเรียน ด้วยความสมัครใจ ทั้งในด้าน การปฏิบัติการสอนและการ ปฏิบัติหน้าที่อื่นในโรงเรียน' },
+            { key: 'q2_1_2', no: '2)', text: 'ติดตามข้อมูลและ ปรับเปลี่ยนตนเอง ให้สอดคล้องกับการ เปลี่ยนแปลงทางวิชาชีพ วิทยาการ เศรษฐกิจ สังคม และการเมือง' }
+          ]
+        },
+        {
+          sectionKey: 'sum_2_2',
+          code: '2.2',
+          title: '2.2 จรรยาบรรณต่อวิชาชีพ',
+          maxScore: 8,
+          items: [
+            { key: 'q2_2_1', no: '1)', text: 'ศรัทธา ซื่อสัตย์ สุจริต และรับผิดชอบ ต่อวิชาชีพครู' },
+            { key: 'q2_2_2', no: '2)', text: 'เป็นสมาชิกที่ดีขององค์กร วิชาชีพ' }
+          ]
+        },
+        {
+          sectionKey: 'sum_2_3',
+          code: '2.3',
+          title: '2.3 จรรยาบรรณต่อผู้รับบริการ',
+          maxScore: 8,
+          items: [
+            { key: 'q2_3_1', no: '1)', text: 'ให้บริการด้วยความจริงใจ และเสมอภาค ดูแลผู้เรียนที่ รับผิดชอบ อย่างทั่วถึง' },
+            { key: 'q2_3_2', no: '2)', text: 'ไม่เรียกรับหรือยอมรับ ผลประโยชน์จากการ ใช้ตำแหน่งหน้าที่โดยมิชอบ' }
+          ]
+        },
+        {
+          sectionKey: 'sum_2_4',
+          code: '2.4',
+          title: '2.4 จรรยาบรรณต่อผู้ร่วมประกอบวิชาชีพ',
+          maxScore: 8,
+          items: [
+            { key: 'q2_4_1', no: '1)', text: 'อุทิศตนเพื่อช่วยเหลือ เพื่อนผู้ร่วมประกอบวิชาชีพ ภายใต้หลักการที่ถูกต้อง' },
+            { key: 'q2_4_2', no: '2)', text: 'สร้างความสามัคคี ในหมู่คณะ' }
+          ]
+        },
+        {
+          sectionKey: 'sum_2_5',
+          code: '2.5',
+          title: '2.5 จรรยาบรรณต่อสังคม',
+          maxScore: 8,
+          items: [
+            { key: 'q2_5_1', no: '1)', text: 'ริเริ่ม วางแผน หรือ เป็น ผู้นำในการทำกิจกรรมเกี่ยวกับ การอนุรักษ์และพัฒนา เศรษฐกิจ สังคม ศาสนา ศิลปวัฒนธรรม ภูมิปัญญา หรือสิ่งแวดล้อม โดยคำนึงถึง ผลประโยชน์ของส่วนรวม เป็นสำคัญ' },
+            { key: 'q2_5_2', no: '2)', text: 'ปฏิบัติตนตามกฎระเบียบ ของสังคมภายใต้ระบอบ ประชาธิปไตย อันมี พระมหากษัตริย์ทรงเป็น ประมุขอย่างเคร่งครัด' }
+          ]
+        }
+      ]
+    }
+  ];
+
+  // รายชื่อจังหวัดในประเทศไทย 77 จังหวัด
+  const THAI_PROVINCES = [
+    'พระนครศรีอยุธยา', 'กรุงเทพมหานคร', 'กระบี่', 'กาญจนบุรี', 'กาฬสินธุ์', 'กำแพงเพชร',
+    'ขอนแก่น', 'จันทบุรี', 'ฉะเชิงเทรา', 'ชลบุรี', 'ชัยนาท', 'ชัยภูมิ', 'ชุมพร', 'เชียงราย',
+    'เชียงใหม่', 'ตรัง', 'ตราด', 'ตาก', 'นครนายก', 'นครปฐม', 'นครพนม', 'นครราชสีมา',
+    'นครศรีธรรมราช', 'นครสวรรค์', 'นนทบุรี', 'นราธิวาส', 'น่าน', 'บึงกาฬ', 'บุรีรัมย์',
+    'ปทุมธานี', 'ประจวบคีรีขันธ์', 'ปราจีนบุรี', 'ปัตตานี', 'พะเยา', 'พังงา', 'พัทลุง',
+    'พิจิตร', 'พิษณุโลก', 'เพชรบุรี', 'เพชรบูรณ์', 'แพร่', 'ภูเก็ต', 'มหาสารคาม', 'มุกดาหาร',
+    'แม่ฮ่องสอน', 'ยโสธร', 'ยะลา', 'ร้อยเอ็ด', 'ระนอง', 'ระยอง', 'ราชบุรี', 'ลพบุรี',
+    'ลำปาง', 'ลำพูน', 'เลย', 'ศรีสะเกษ', 'สกลนคร', 'สงขลา', 'สตูล', 'สมุทรปราการ',
+    'สมุทรสงคราม', 'สมุทรสาคร', 'สระแก้ว', 'สระบุรี', 'สิงห์บุรี', 'สุโขทัย', 'สุพรรณบุรี',
+    'สุราษฎร์ธานี', 'สุรินทร์', 'หนองคาย', 'หนองบัวลำภู', 'อ่างทอง', 'อำนาจเจริญ',
+    'อุดรธานี', 'อุตรดิตถ์', 'อุทัยธานี', 'อุบลราชธานี'
+  ];
+
+  // =========================================================================
+  // 2. State ของแอปพลิเคชัน
+  // =========================================================================
+  const AppState = {
+    currentView: window.INITIAL_PAGE || 'eval',
+    matchedStudentRecords: [],
+    selectedStudent: null,
+    adminToken: sessionStorage.getItem('ARU_SPC_ADMIN_TOKEN') || '',
+    adminData: null,
+    pendingUploadRows: []
+  };
+
+  // =========================================================================
+  // 3. Utilities และตัวช่วยเรียก Google Apps Script
+  // =========================================================================
+  function runServer(fnName, ...args) {
+    return new Promise((resolve, reject) => {
+      if (typeof google === 'undefined' || !google.script || !google.script.run) {
+        reject(new Error('ไม่พบสภาพแวดล้อม Google Apps Script'));
+        return;
+      }
+      google.script.run
+        .withSuccessHandler(resolve)
+        .withFailureHandler(reject)[fnName](...args);
+    });
+  }
+
+  function setLoading(show, text) {
+    const el = document.getElementById('globalLoading');
+    const lbl = document.getElementById('globalLoadingText');
+    if (text && lbl) lbl.textContent = text;
+    if (el) el.classList.toggle('hidden', !show);
+  }
+
+  function escapeHtml(str) {
+    return String(str === null || str === undefined ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatThaiCitizenId(digits) {
+    const d = String(digits || '').replace(/\D/g, '');
+    if (d.length !== 13) return d;
+    return `${d.slice(0, 1)}-${d.slice(1, 5)}-${d.slice(5, 10)}-${d.slice(10, 12)}-${d.slice(12, 13)}`;
+  }
+
+  // =========================================================================
+  // 4. การเริ่มต้นระบบและการสลับหน้า (Evaluator <-> Admin)
+  // =========================================================================
+  document.addEventListener('DOMContentLoaded', () => {
+    populateProvinceDropdown();
+    renderEvaluationQuestions();
+    setupNationalIdInput();
+    setupUploadDropzone();
+
+    // ตั้งค่าปีการศึกษาเริ่มต้นในหน้าอัพโหลดเป็น พ.ศ. ปัจจุบัน
+    const thaiYear = new Date().getFullYear() + 543;
+    const uploadYearInput = document.getElementById('uploadDefaultYear');
+    if (uploadYearInput) uploadYearInput.value = String(thaiYear);
+
+    switchMainView(AppState.currentView);
+  });
+
+  function switchMainView(view) {
+    AppState.currentView = view;
+    const evalSec = document.getElementById('viewEval');
+    const adminSec = document.getElementById('viewAdmin');
+    const btnEval = document.getElementById('navBtnEval');
+    const btnAdmin = document.getElementById('navBtnAdmin');
+
+    if (view === 'admin') {
+      evalSec.classList.add('hidden');
+      adminSec.classList.remove('hidden');
+      btnAdmin.classList.add('bg-amber-500', 'text-slate-950', 'font-bold');
+      btnAdmin.classList.remove('bg-white/10', 'text-white');
+      btnEval.classList.remove('bg-amber-500', 'text-slate-950', 'font-bold');
+      btnEval.classList.add('bg-white/10', 'text-white');
+
+      if (AppState.adminToken) {
+        showAdminDashboardPanel();
+      } else {
+        showAdminLoginPanel();
+      }
+    } else {
+      adminSec.classList.add('hidden');
+      evalSec.classList.remove('hidden');
+      btnEval.classList.add('bg-amber-500', 'text-slate-950', 'font-bold');
+      btnEval.classList.remove('bg-white/10', 'text-white');
+      btnAdmin.classList.remove('bg-amber-500', 'text-slate-950', 'font-bold');
+      btnAdmin.classList.add('bg-white/10', 'text-white');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function populateProvinceDropdown() {
+    const select = document.getElementById('schoolProvince');
+    if (!select) return;
+    THAI_PROVINCES.forEach(prov => {
+      const opt = document.createElement('option');
+      opt.value = prov;
+      opt.textContent = prov;
+      select.appendChild(opt);
+    });
+  }
+
+  function setupNationalIdInput() {
+    const input = document.getElementById('searchNationalId');
+    const counter = document.getElementById('nidCounter');
+    if (!input) return;
+
+    input.addEventListener('input', () => {
+      const digits = input.value.replace(/\D/g, '').slice(0, 13);
+      input.value = digits;
+      if (counter) {
+        counter.textContent = `${digits.length}/13`;
+        counter.className = digits.length === 13
+          ? 'absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-emerald-600'
+          : 'absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400';
+      }
+    });
+  }
+
+  // =========================================================================
+  // 5. ส่วนสร้างแบบประเมิน 25 ข้อ และคำนวณคะแนนแบบ Real-time
+  // =========================================================================
+  function renderEvaluationQuestions() {
+    const container = document.getElementById('evaluationQuestionsContainer');
+    if (!container) return;
+
+    let html = '';
+    EVALUATION_RUBRIC.forEach(part => {
+      html += `
+        <div class="rounded-2xl border ${part.accentBorder} overflow-hidden">
+          <div class="${part.badgeClass} px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-heading font-bold text-base sm:text-lg">${escapeHtml(part.title)}</h3>
+            <span class="px-3 py-1 rounded-full bg-white/15 text-xs sm:text-sm font-heading font-semibold">
+              คะแนนรวม: <span id="badge_${part.partId}">0</span> / ${part.maxScore} คะแนน
+            </span>
+          </div>
+          <div class="divide-y divide-slate-200 bg-white">
+      `;
+
+      part.sections.forEach(sec => {
+        html += `
+          <div class="p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2.5 border-b border-slate-100">
+              <h4 class="font-heading font-bold text-slate-900 text-base">${escapeHtml(sec.title)}</h4>
+              <span class="px-2.5 py-1 rounded-lg ${part.accentBg} border ${part.accentBorder} text-xs font-heading font-semibold text-slate-800">
+                รวมหัวข้อ ${sec.code}: <span id="badge_${sec.sectionKey}" class="text-blue-950 font-bold">0</span> / ${sec.maxScore} คะแนน (${sec.items.length} ข้อ)
+              </span>
+            </div>
+            <div class="space-y-2.5">
+        `;
+
+        sec.items.forEach(item => {
+          html += `
+            <div id="row_${item.key}" class="question-row flex flex-col md:flex-row md:items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50/70 hover:bg-slate-50 border border-slate-200/70">
+              <div class="flex items-start gap-2.5 flex-1 pr-2">
+                <span class="font-heading font-bold text-blue-900 shrink-0">${escapeHtml(item.no)}</span>
+                <span class="text-slate-800 text-sm sm:text-base leading-relaxed">${escapeHtml(item.text)}</span>
+              </div>
+              <div class="flex items-center justify-between md:justify-end gap-2 shrink-0 pt-1 md:pt-0 border-t md:border-t-0 border-slate-200/60">
+                <span class="text-xs text-slate-400 md:hidden">ระดับคะแนน:</span>
+                <div class="score-radio-group" role="radiogroup" aria-label="${escapeHtml(item.text)}">
+                  ${[1, 2, 3, 4].map(val => `
+                    <label class="relative">
+                      <input
+                        type="radio"
+                        name="${item.key}"
+                        value="${val}"
+                        class="score-radio-input"
+                        onchange="onScoreSelected('${item.key}')"
+                      />
+                      <span class="score-pill">${val}</span>
+                    </label>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          `;
+        });
+
+        html += `
+            </div>
+          </div>
+        `;
+      });
+
+      html += `
+          </div>
+        </div>
+      `;
+    });
+
+    container.innerHTML = html;
+  }
+
+  function onScoreSelected(questionKey) {
+    const row = document.getElementById('row_' + questionKey);
+    if (row) row.classList.remove('unanswered-error');
+    updateLiveScores();
+  }
+
+  function collectCurrentScores() {
+    const scores = {};
+    let answered = 0;
+    const subSums = {};
+    let part1 = 0;
+    let part2 = 0;
+
+    EVALUATION_RUBRIC.forEach(part => {
+      let partSum = 0;
+      part.sections.forEach(sec => {
+        let secSum = 0;
+        sec.items.forEach(item => {
+          const checked = document.querySelector(`input[name="${item.key}"]:checked`);
+          if (checked) {
+            const val = Number(checked.value);
+            scores[item.key] = val;
+            secSum += val;
+            answered++;
+          }
+        });
+        subSums[sec.sectionKey] = secSum;
+        partSum += secSum;
+      });
+      if (part.partId === 'part_1') part1 = partSum;
+      if (part.partId === 'part_2') part2 = partSum;
+    });
+
+    return {
+      scores,
+      answered,
+      subSums,
+      part1,
+      part2,
+      total: part1 + part2
+    };
+  }
+
+  function updateLiveScores() {
+    const data = collectCurrentScores();
+
+    Object.keys(data.subSums).forEach(secKey => {
+      const el = document.getElementById('badge_' + secKey);
+      if (el) el.textContent = data.subSums[secKey];
+    });
+
+    const p1Badge = document.getElementById('badge_part_1');
+    const p2Badge = document.getElementById('badge_part_2');
+    if (p1Badge) p1Badge.textContent = data.part1;
+    if (p2Badge) p2Badge.textContent = data.part2;
+
+    const liveAns = document.getElementById('liveAnsweredCount');
+    const liveP1 = document.getElementById('livePart1Score');
+    const liveP2 = document.getElementById('livePart2Score');
+    const liveTot = document.getElementById('liveTotalScore');
+
+    if (liveAns) liveAns.textContent = `${data.answered}/25`;
+    if (liveP1) liveP1.textContent = data.part1;
+    if (liveP2) liveP2.textContent = data.part2;
+    if (liveTot) liveTot.textContent = data.total;
+  }
+
+  // =========================================================================
+  // 6. การค้นหานักศึกษาและการส่งแบบประเมิน
+  // =========================================================================
+  function onEvaluatorTypeChange() {
+    const typeVal = document.getElementById('evaluatorTypeSelect').value;
+    const badge = document.getElementById('activeEvaluatorTypeBadge');
+    if (badge) {
+      badge.textContent = typeVal ? `ประเภทผู้ประเมิน: ${typeVal}` : '';
+      badge.classList.toggle('hidden', !typeVal);
+    }
+    if (AppState.selectedStudent) {
+      updateAlreadyEvaluatedState(false);
+    }
+  }
+
+  function updateAlreadyEvaluatedState(showPopup) {
+    const student = AppState.selectedStudent;
+    const typeVal = String((document.getElementById('evaluatorTypeSelect') || {}).value || '').trim();
+    const banner = document.getElementById('alreadyEvaluatedBanner');
+    const formEl = document.getElementById('evaluationForm');
+    const subEl = document.getElementById('alreadyEvaluatedSubtitle');
+    const detEl = document.getElementById('alreadyEvaluatedDetails');
+
+    if (!student || !banner || !formEl) return;
+
+    const byType = student.evals_by_type || {};
+    const existingList = typeVal ? (byType[typeVal] || []) : [];
+
+    if (existingList.length > 0) {
+      const latest = existingList[existingList.length - 1];
+      formEl.classList.add('hidden');
+      banner.classList.remove('hidden');
+
+      subEl.textContent = `ประเภทผู้ประเมิน "${typeVal}" ได้ประเมินนักศึกษา ${student.display_name} (ปีการศึกษา ${student.academic_year}) ไว้ในระบบแล้ว`;
+      detEl.innerHTML = existingList.map((item, idx) => `
+        <div class="${idx > 0 ? 'pt-2 mt-2 border-t border-emerald-100' : ''}">
+          <div><span class="text-slate-500">ประเภทผู้ประเมิน:</span> <strong class="text-emerald-800">${escapeHtml(item.evaluator_type || typeVal)}</strong></div>
+          <div><span class="text-slate-500">ชื่อผู้ประเมิน:</span> <strong>${escapeHtml(item.evaluator_name || '-')}</strong></div>
+          <div><span class="text-slate-500">สถานศึกษา:</span> ${escapeHtml(item.school_name || '-')}</div>
+          <div><span class="text-slate-500">วันเวลาที่บันทึก:</span> ${escapeHtml(item.timestamp || '-')} | <span class="text-slate-500">คะแนนรวม:</span> <strong class="text-blue-900">${item.total_score} / 100</strong></div>
+        </div>
+      `).join('');
+
+      if (showPopup) {
+        Swal.fire({
+          icon: 'success',
+          title: 'มีการกรอกข้อมูลเรียบร้อยแล้ว',
+          html: `
+            <div class="text-sm text-slate-700 space-y-1">
+              <div>นักศึกษา: <strong>${escapeHtml(student.display_name)}</strong></div>
+              <div>ประเภทผู้ประเมิน: <strong class="text-emerald-700">${escapeHtml(typeVal)}</strong></div>
+              <div class="text-xs text-slate-500 mt-2">บันทึกโดย ${escapeHtml(latest.evaluator_name || '-')} เมื่อ ${escapeHtml(latest.timestamp || '-')}</div>
+            </div>
+          `,
+          confirmButtonText: 'รับทราบ',
+          confirmButtonColor: '#163056'
+        });
+      }
+    } else {
+      banner.classList.add('hidden');
+      formEl.classList.remove('hidden');
+    }
+  }
+
+  async function handleSearchStudent(event) {
+    event.preventDefault();
+    const nidInput = document.getElementById('searchNationalId');
+    const typeSelect = document.getElementById('evaluatorTypeSelect');
+    const errBox = document.getElementById('searchErrorBox');
+    const errText = document.getElementById('searchErrorText');
+    const workflow = document.getElementById('evaluationWorkflow');
+    const receipt = document.getElementById('evaluationReceipt');
+
+    const cleanId = nidInput.value.replace(/\D/g, '');
+    if (cleanId.length !== 13) {
+      errText.textContent = 'กรุณากรอกรหัสบัตรประจำตัวประชาชนให้ครบ 13 หลัก';
+      errBox.classList.remove('hidden');
+      nidInput.focus();
+      return;
+    }
+
+    const evaluatorType = String(typeSelect ? typeSelect.value : '').trim();
+    if (!evaluatorType) {
+      errText.textContent = 'กรุณาเลือกประเภทของผู้ประเมิน (ข้อ 2) ก่อนกดค้นหา';
+      errBox.classList.remove('hidden');
+      if (typeSelect) typeSelect.focus();
+      return;
+    }
+
+    errBox.classList.add('hidden');
+    receipt.classList.add('hidden');
+    setLoading(true, 'กำลังค้นหาข้อมูลนักศึกษาและตรวจสอบสถานะการประเมิน...');
+
+    try {
+      const res = await runServer('findStudentByNationalId', cleanId, evaluatorType);
+      setLoading(false);
+
+      if (!res || !res.success) {
+        workflow.classList.add('hidden');
+        errText.textContent = (res && res.message) ? res.message : 'ไม่พบข้อมูลนักศึกษาในระบบ';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      AppState.matchedStudentRecords = res.records || [res.student];
+      renderStudentSelector(AppState.matchedStudentRecords);
+      displaySelectedStudent(AppState.matchedStudentRecords[0], true);
+      onEvaluatorTypeChange();
+
+      workflow.classList.remove('hidden');
+      workflow.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err) {
+      setLoading(false);
+      errText.textContent = 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้: ' + err.message;
+      errBox.classList.remove('hidden');
+    }
+  }
+
+  function renderStudentSelector(records) {
+    const wrap = document.getElementById('studentYearSelectorWrap');
+    const sel = document.getElementById('studentRecordSelect');
+    if (records.length > 1) {
+      sel.innerHTML = records.map((r, idx) =>
+        `<option value="${idx}">ปีการศึกษา ${escapeHtml(r.academic_year)} (${escapeHtml(r.major)})</option>`
+      ).join('');
+      wrap.classList.remove('hidden');
+    } else {
+      wrap.classList.add('hidden');
+    }
+  }
+
+  function handleSwitchStudentRecord() {
+    const idx = Number(document.getElementById('studentRecordSelect').value) || 0;
+    if (AppState.matchedStudentRecords[idx]) {
+      displaySelectedStudent(AppState.matchedStudentRecords[idx], false);
+    }
+  }
+
+  function displaySelectedStudent(student, showAlreadyEvalPopup) {
+    AppState.selectedStudent = student;
+    document.getElementById('stDisplayName').textContent = student.display_name || student.full_name || '-';
+    document.getElementById('stStudentId').textContent = student.student_id || '-';
+    document.getElementById('stNationalId').textContent = formatThaiCitizenId(student.national_id);
+    document.getElementById('stMajor').textContent = student.major || '-';
+    document.getElementById('stSection').textContent = student.section || '-';
+    document.getElementById('stFaculty').textContent = student.faculty || '-';
+    document.getElementById('stAcademicYear').textContent = student.academic_year || '-';
+
+    const prevNotice = document.getElementById('prevEvalNotice');
+    const prevText = document.getElementById('prevEvalText');
+    if (student.previous_eval_count > 0) {
+      const names = (student.previous_evals || [])
+        .map(p => `${p.evaluator_type ? '[' + p.evaluator_type + '] ' : ''}${p.evaluator_name} (${p.total_score} คะแนน)`)
+        .join(', ');
+      prevText.textContent = `ประวัติการประเมินในปีการศึกษา ${student.academic_year} (รวมทุกประเภท ${student.previous_eval_count} ครั้ง): ${names}`;
+      prevNotice.classList.remove('hidden');
+    } else {
+      prevNotice.classList.add('hidden');
+    }
+
+    updateAlreadyEvaluatedState(Boolean(showAlreadyEvalPopup));
+  }
+
+  async function handleSubmitEvaluation(event) {
+    event.preventDefault();
+
+    if (!AppState.selectedStudent) {
+      Swal.fire({ icon: 'warning', title: 'กรุณาค้นหานักศึกษาก่อน', text: 'โปรดกรอกรหัสบัตรประจำตัวประชาชนและกดค้นหานักศึกษา' });
+      return;
+    }
+
+    const evaluatorTypeEl = document.getElementById('evaluatorTypeSelect');
+    const evaluatorType = String(evaluatorTypeEl ? evaluatorTypeEl.value : '').trim();
+    if (!evaluatorType) {
+      if (evaluatorTypeEl) {
+        evaluatorTypeEl.focus();
+        evaluatorTypeEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      Swal.fire({ icon: 'warning', title: 'กรุณาเลือกประเภทของผู้ประเมิน', text: 'โปรดเลือกประเภทของผู้ประเมิน (ข้อ 2) ก่อนบันทึกผลการประเมิน' });
+      return;
+    }
+
+    // 1. ตรวจสอบข้อมูลผู้ประเมินและสถานศึกษา
+    const fieldsToCheck = [
+      { id: 'evaluatorPrefix', label: 'คำนำหน้าชื่อ ผู้ประเมิน' },
+      { id: 'evaluatorName', label: 'ชื่อ-นามสกุล ผู้ประเมิน' },
+      { id: 'organizationName', label: 'ชื่อหน่วยงาน' },
+      { id: 'schoolName', label: 'ชื่อสถานศึกษาที่ผู้รับการประเมินไปปฏิบัติการสอน' },
+      { id: 'schoolDistrict', label: 'อำเภอที่ตั้งของสถานศึกษา' },
+      { id: 'schoolProvince', label: 'จังหวัดที่ตั้งของสถานศึกษา' },
+      { id: 'schoolAffiliation', label: 'สถานศึกษาสังกัด' },
+      { id: 'schoolSize', label: 'ขนาดสถานศึกษา' },
+      { id: 'teachingSubject', label: 'วิชาที่ปฏิบัติการสอนในสถานศึกษา' },
+      { id: 'majorRelation', label: 'ความสัมพันธ์ของสาขาวิชาเอก กับวิชาที่ปฏิบัติการสอน' }
+    ];
+
+    for (const f of fieldsToCheck) {
+      const el = document.getElementById(f.id);
+      if (!el || !String(el.value || '').trim()) {
+        el.focus();
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        Swal.fire({
+          icon: 'warning',
+          title: 'กรอกข้อมูลไม่ครบถ้วน',
+          text: `กรุณาระบุ "${f.label}"`
+        });
+        return;
+      }
+    }
+
+    // 2. ตรวจสอบคะแนนครบทั้ง 25 ข้อ
+    const scoreData = collectCurrentScores();
+    let firstMissingRow = null;
+    EVALUATION_RUBRIC.forEach(part => {
+      part.sections.forEach(sec => {
+        sec.items.forEach(item => {
+          const row = document.getElementById('row_' + item.key);
+          if (!scoreData.scores[item.key]) {
+            if (row) row.classList.add('unanswered-error');
+            if (!firstMissingRow) firstMissingRow = row;
+          } else if (row) {
+            row.classList.remove('unanswered-error');
+          }
+        });
+      });
+    });
+
+    if (firstMissingRow) {
+      firstMissingRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      Swal.fire({
+        icon: 'warning',
+        title: 'ยังประเมินไม่ครบทุกข้อ',
+        text: `ท่านประเมินไปแล้ว ${scoreData.answered} จาก 25 ข้อ กรุณาติ๊กให้คะแนนในข้อที่มีแถบสีแดงให้ครบทุกข้อ`
+      });
+      return;
+    }
+
+    // 3. ตรวจสอบคำรับรองของผู้ประเมิน
+    const certBox = document.getElementById('certifyCheckbox');
+    if (!certBox.checked) {
+      certBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      Swal.fire({
+        icon: 'warning',
+        title: 'กรุณายืนยันคำรับรอง',
+        text: 'โปรดติ๊กช่อง "คำรับรองของผู้ประเมิน" ก่อนบันทึกผลการประเมิน'
+      });
+      return;
+    }
+
+    // 4. ยืนยันก่อนส่งพร้อมแสดงสรุปคะแนน
+    const confirmRes = await Swal.fire({
+      icon: 'question',
+      title: 'ยืนยันการบันทึกผลการประเมิน?',
+      html: `
+        <div class="text-left text-sm space-y-2 bg-slate-50 p-4 rounded-xl border border-slate-200">
+          <div><strong>ประเภทผู้ประเมิน:</strong> <span class="text-amber-700 font-bold">${escapeHtml(evaluatorType)}</span></div>
+          <div><strong>นักศึกษา:</strong> ${escapeHtml(AppState.selectedStudent.display_name)}</div>
+          <div><strong>สาขาวิชา:</strong> ${escapeHtml(AppState.selectedStudent.major)} (ปีการศึกษา ${escapeHtml(AppState.selectedStudent.academic_year)})</div>
+          <hr class="my-2 border-slate-200">
+          <div class="grid grid-cols-2 gap-1.5 text-xs">
+            <div>1.1 ปฏิบัติหน้าที่ครู: <strong>${scoreData.subSums.sum_1_1}/20</strong></div>
+            <div>1.2 การจัดการเรียนรู้: <strong>${scoreData.subSums.sum_1_2}/24</strong></div>
+            <div>1.3 ผู้ปกครอง/ชุมชน: <strong>${scoreData.subSums.sum_1_3}/16</strong></div>
+            <div class="text-blue-900 font-bold">รวมด้านที่ 1: ${scoreData.part1}/60</div>
+            <div>2.1 ต่อตนเอง: <strong>${scoreData.subSums.sum_2_1}/8</strong></div>
+            <div>2.2 ต่อวิชาชีพ: <strong>${scoreData.subSums.sum_2_2}/8</strong></div>
+            <div>2.3 ต่อผู้รับบริการ: <strong>${scoreData.subSums.sum_2_3}/8</strong></div>
+            <div>2.4 ต่อผู้ร่วมวิชาชีพ: <strong>${scoreData.subSums.sum_2_4}/8</strong></div>
+            <div>2.5 ต่อสังคม: <strong>${scoreData.subSums.sum_2_5}/8</strong></div>
+            <div class="text-emerald-800 font-bold">รวมด้านที่ 2: ${scoreData.part2}/40</div>
+          </div>
+          <div class="mt-2 pt-2 border-t border-slate-300 text-center text-base font-bold text-blue-950">
+            คะแนนรวมทั้งหมด: ${scoreData.total} / 100 คะแนน
+          </div>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: 'ยืนยันและบันทึกผล',
+      cancelButtonText: 'กลับไปตรวจสอบ',
+      confirmButtonColor: '#163056'
+    });
+
+    if (!confirmRes.isConfirmed) return;
+
+    const payload = {
+      academic_year: AppState.selectedStudent.academic_year,
+      national_id: AppState.selectedStudent.national_id,
+      evaluator_type: evaluatorType,
+      evaluator_prefix: document.getElementById('evaluatorPrefix').value.trim(),
+      evaluator_name: document.getElementById('evaluatorName').value.trim(),
+      organization_name: document.getElementById('organizationName').value.trim(),
+      school_name: document.getElementById('schoolName').value.trim(),
+      school_district: document.getElementById('schoolDistrict').value.trim(),
+      school_province: document.getElementById('schoolProvince').value.trim(),
+      school_affiliation: document.getElementById('schoolAffiliation').value.trim(),
+      school_size: document.getElementById('schoolSize').value.trim(),
+      teaching_subject: document.getElementById('teachingSubject').value.trim(),
+      major_relation: document.getElementById('majorRelation').value.trim(),
+      scores: scoreData.scores,
+      certified: true
+    };
+
+    setLoading(true, `กำลังบันทึกผลการประเมินลงชีต "${evaluatorType}"...`);
+    try {
+      const res = await runServer('submitEvaluation', payload);
+      setLoading(false);
+
+      if (!res || !res.success) {
+        if (res && res.alreadyEvaluated) {
+          Swal.fire({
+            icon: 'info',
+            title: 'มีการกรอกข้อมูลเรียบร้อยแล้ว',
+            text: res.message || 'มีการกรอกข้อมูลเรียบร้อยแล้ว'
+          });
+          return;
+        }
+        Swal.fire({ icon: 'error', title: 'บันทึกไม่สำเร็จ', text: (res && res.message) || 'เกิดข้อผิดพลาด' });
+        return;
+      }
+
+      renderEvaluationReceipt(res.receipt);
+    } catch (err) {
+      setLoading(false);
+      Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: err.message });
+    }
+  }
+
+  function renderEvaluationReceipt(receipt) {
+    document.getElementById('evaluationWorkflow').classList.add('hidden');
+    const box = document.getElementById('evaluationReceipt');
+    const meta = document.getElementById('receiptMetaText');
+    const grid = document.getElementById('receiptScoreGrid');
+    const s = receipt.scores_summary;
+
+    meta.textContent = `รหัสอ้างอิง: ${receipt.eval_id} | บันทึกเมื่อ: ${receipt.timestamp} | ชีตที่บันทึก: ${receipt.sheet_name || receipt.evaluator_type}`;
+    grid.innerHTML = `
+      <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+          <div><span class="text-slate-500">ประเภทผู้ประเมิน:</span> <strong class="text-amber-700">${escapeHtml(receipt.evaluator_type || '-')}</strong></div>
+          <div><span class="text-slate-500">นักศึกษา:</span> <strong>${escapeHtml(receipt.student_name)}</strong> (${escapeHtml(receipt.student_id)})</div>
+          <div><span class="text-slate-500">สาขาวิชา:</span> <strong>${escapeHtml(receipt.major)}</strong> (ปี ${escapeHtml(receipt.academic_year)})</div>
+          <div><span class="text-slate-500">ผู้ประเมิน:</span> <strong>${escapeHtml(receipt.evaluator_name)}</strong></div>
+          <div class="sm:col-span-2"><span class="text-slate-500">สถานศึกษา:</span> <strong>${escapeHtml(receipt.school_name)}</strong></div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center text-xs">
+          <div class="p-3 rounded-xl bg-white border border-blue-100"><div class="text-slate-500">1.1 (5 ข้อ)</div><div class="text-lg font-heading font-bold text-blue-900">${s.sum_1_1}/20</div></div>
+          <div class="p-3 rounded-xl bg-white border border-blue-100"><div class="text-slate-500">1.2 (6 ข้อ)</div><div class="text-lg font-heading font-bold text-blue-900">${s.sum_1_2}/24</div></div>
+          <div class="p-3 rounded-xl bg-white border border-blue-100"><div class="text-slate-500">1.3 (4 ข้อ)</div><div class="text-lg font-heading font-bold text-blue-900">${s.sum_1_3}/16</div></div>
+          <div class="p-3 rounded-xl bg-blue-900 text-white"><div class="text-blue-200">รวมด้านที่ 1</div><div class="text-lg font-heading font-bold">${s.sum_part_1}/60</div></div>
+          <div class="p-3 rounded-xl bg-white border border-emerald-100"><div class="text-slate-500">2.1 (2 ข้อ)</div><div class="text-lg font-heading font-bold text-emerald-800">${s.sum_2_1}/8</div></div>
+          <div class="p-3 rounded-xl bg-white border border-emerald-100"><div class="text-slate-500">2.2 (2 ข้อ)</div><div class="text-lg font-heading font-bold text-emerald-800">${s.sum_2_2}/8</div></div>
+          <div class="p-3 rounded-xl bg-white border border-emerald-100"><div class="text-slate-500">2.3 (2 ข้อ)</div><div class="text-lg font-heading font-bold text-emerald-800">${s.sum_2_3}/8</div></div>
+          <div class="p-3 rounded-xl bg-white border border-emerald-100"><div class="text-slate-500">2.4 (2 ข้อ)</div><div class="text-lg font-heading font-bold text-emerald-800">${s.sum_2_4}/8</div></div>
+          <div class="p-3 rounded-xl bg-white border border-emerald-100"><div class="text-slate-500">2.5 (2 ข้อ)</div><div class="text-lg font-heading font-bold text-emerald-800">${s.sum_2_5}/8</div></div>
+          <div class="p-3 rounded-xl bg-emerald-700 text-white"><div class="text-emerald-100">รวมด้านที่ 2</div><div class="text-lg font-heading font-bold">${s.sum_part_2}/40</div></div>
+          <div class="col-span-2 p-3 rounded-xl bg-amber-500 text-slate-950"><div class="text-amber-950/80 font-semibold">คะแนนรวมทั้งหมด</div><div class="text-2xl font-heading font-bold">${s.total_score} / 100 คะแนน</div></div>
+        </div>
+      </div>
+    `;
+
+    box.classList.remove('hidden');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function resetForNextStudent() {
+    document.getElementById('evaluationForm').reset();
+    document.getElementById('evaluationForm').classList.remove('hidden');
+    document.getElementById('alreadyEvaluatedBanner').classList.add('hidden');
+    document.querySelectorAll('.unanswered-error').forEach(el => el.classList.remove('unanswered-error'));
+    updateLiveScores();
+    document.getElementById('evaluationReceipt').classList.add('hidden');
+    document.getElementById('evaluationWorkflow').classList.add('hidden');
+    AppState.selectedStudent = null;
+    const nidInput = document.getElementById('searchNationalId');
+    nidInput.value = '';
+    nidInput.dispatchEvent(new Event('input'));
+    nidInput.focus();
+  }
+
+  // =========================================================================
+  // 7. ระบบผู้ดูแลระบบ (Admin) — Login, Dashboard, Filter, Tabs
+  // =========================================================================
+  function showAdminLoginPanel() {
+    document.getElementById('adminLoginCard').classList.remove('hidden');
+    document.getElementById('adminDashboardPanel').classList.add('hidden');
+  }
+
+  function showAdminDashboardPanel() {
+    document.getElementById('adminLoginCard').classList.add('hidden');
+    document.getElementById('adminDashboardPanel').classList.remove('hidden');
+    loadAdminDashboard();
+  }
+
+  async function handleAdminLogin(event) {
+    event.preventDefault();
+    const passInput = document.getElementById('adminPasswordInput');
+    const password = passInput.value;
+
+    setLoading(true, 'กำลังตรวจสอบสิทธิ์ผู้ดูแลระบบ...');
+    try {
+      const res = await runServer('verifyAdminLogin', password);
+      setLoading(false);
+
+      if (!res || !res.success) {
+        Swal.fire({ icon: 'error', title: 'เข้าสู่ระบบไม่สำเร็จ', text: (res && res.message) || 'รหัสผ่านไม่ถูกต้อง' });
+        passInput.select();
+        return;
+      }
+
+      AppState.adminToken = res.token;
+      sessionStorage.setItem('ARU_SPC_ADMIN_TOKEN', res.token);
+      passInput.value = '';
+      showAdminDashboardPanel();
+    } catch (err) {
+      setLoading(false);
+      Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: err.message });
+    }
+  }
+
+  async function handleAdminLogout() {
+    const token = AppState.adminToken;
+    AppState.adminToken = '';
+    sessionStorage.removeItem('ARU_SPC_ADMIN_TOKEN');
+    showAdminLoginPanel();
+    if (token) {
+      try { await runServer('logoutAdmin', token); } catch (e) {}
+    }
+  }
+
+  function switchAdminTab(tabName) {
+    const tabs = {
+      evals: { btn: 'tabBtnEvals', panel: 'adminTabEvals' },
+      report: { btn: 'tabBtnReport', panel: 'adminTabReport' },
+      summary: { btn: 'tabBtnStudentsSummary', panel: 'adminTabSummary' },
+      upload: { btn: 'tabBtnUpload', panel: 'adminTabUpload' },
+      settings: { btn: 'tabBtnSettings', panel: 'adminTabSettings' }
+    };
+
+    Object.keys(tabs).forEach(k => {
+      document.getElementById(tabs[k].btn).classList.toggle('active', k === tabName);
+      document.getElementById(tabs[k].panel).classList.toggle('hidden', k !== tabName);
+    });
+  }
+
+  function onAdminFilterChange() {
+    loadAdminDashboard();
+  }
+
+  async function loadAdminDashboard() {
+    if (!AppState.adminToken) {
+      showAdminLoginPanel();
+      return;
+    }
+
+    const yearEl = document.getElementById('filterAcademicYear');
+    const majorEl = document.getElementById('filterMajor');
+    const typeEl = document.getElementById('filterEvaluatorType');
+    const searchEl = document.getElementById('filterSearch');
+
+    const filters = {
+      academicYear: yearEl ? yearEl.value : '',
+      major: majorEl ? majorEl.value : '',
+      evaluatorType: typeEl ? typeEl.value : '',
+      search: searchEl ? searchEl.value.trim() : ''
+    };
+
+    setLoading(true, 'กำลังโหลดข้อมูลแดชบอร์ด...');
+    try {
+      const res = await runServer('getAdminDashboardData', AppState.adminToken, filters);
+      setLoading(false);
+
+      if (!res || !res.success) {
+        if (res && res.unauthorized) {
+          AppState.adminToken = '';
+          sessionStorage.removeItem('ARU_SPC_ADMIN_TOKEN');
+          showAdminLoginPanel();
+          Swal.fire({ icon: 'info', title: 'เซสชันหมดอายุ', text: 'กรุณาเข้าสู่ระบบผู้ดูแลระบบใหม่อีกครั้ง' });
+          return;
+        }
+        Swal.fire({ icon: 'error', title: 'โหลดข้อมูลไม่สำเร็จ', text: (res && res.message) || 'เกิดข้อผิดพลาด' });
+        return;
+      }
+
+      AppState.adminData = res;
+      renderAdminFilters(res.filters, filters);
+      renderAdminKPIs(res.summary, res.spreadsheetInfo);
+      renderEvalsTable(res.evaluations);
+      renderReportTable(res.reportRows);
+      renderStudentSummaryTable(res.studentSummaries);
+      renderStudentsManageTable(res.studentSummaries);
+    } catch (err) {
+      setLoading(false);
+      Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: err.message });
+    }
+  }
+
+  function renderAdminFilters(filterOptions, current) {
+    const yearEl = document.getElementById('filterAcademicYear');
+    const majorEl = document.getElementById('filterMajor');
+
+    yearEl.innerHTML = '<option value="">ทุกปีการศึกษา</option>' +
+      (filterOptions.academicYears || []).map(y =>
+        `<option value="${escapeHtml(y)}" ${y === current.academicYear ? 'selected' : ''}>ปีการศึกษา ${escapeHtml(y)}</option>`
+      ).join('');
+
+    majorEl.innerHTML = '<option value="">ทุกสาขาวิชา</option>' +
+      (filterOptions.majors || []).map(m =>
+        `<option value="${escapeHtml(m)}" ${m === current.major ? 'selected' : ''}>${escapeHtml(m)}</option>`
+      ).join('');
+  }
+
+  function renderAdminKPIs(summary, ssInfo) {
+    if (ssInfo) {
+      const link = document.getElementById('adminSheetLink');
+      link.href = ssInfo.url;
+      link.textContent = ssInfo.name;
+    }
+
+    document.getElementById('kpiTotalStudents').textContent = summary.totalStudents;
+    document.getElementById('kpiEvaluatedStudents').textContent = summary.evaluatedStudents;
+    document.getElementById('kpiPendingStudents').textContent = summary.pendingStudents;
+    document.getElementById('kpiTotalEvalsText').textContent = `รวมทั้งหมด ${summary.totalEvaluations} รายการประเมิน`;
+    document.getElementById('kpiAvgPart1').textContent = Number(summary.avg_part_1 || 0).toFixed(2);
+    document.getElementById('kpiAvgPart2').textContent = Number(summary.avg_part_2 || 0).toFixed(2);
+    document.getElementById('kpiAvgTotal').textContent = Number(summary.avg_total || 0).toFixed(2);
+
+    document.getElementById('avgSub1_1').textContent = Number(summary.avg_1_1 || 0).toFixed(2);
+    document.getElementById('avgSub1_2').textContent = Number(summary.avg_1_2 || 0).toFixed(2);
+    document.getElementById('avgSub1_3').textContent = Number(summary.avg_1_3 || 0).toFixed(2);
+    document.getElementById('avgSub2_1').textContent = Number(summary.avg_2_1 || 0).toFixed(2);
+    document.getElementById('avgSub2_2').textContent = Number(summary.avg_2_2 || 0).toFixed(2);
+    document.getElementById('avgSub2_3').textContent = Number(summary.avg_2_3 || 0).toFixed(2);
+    document.getElementById('avgSub2_4').textContent = Number(summary.avg_2_4 || 0).toFixed(2);
+    document.getElementById('avgSub2_5').textContent = Number(summary.avg_2_5 || 0).toFixed(2);
+  }
+
+  function getEvaluatorTypeBadgeHtml(typeName) {
+    const t = String(typeName || 'ไม่ระบุ');
+    let cls = 'bg-slate-100 text-slate-700';
+    if (t === 'อาจารย์นิเทศก์วิชาชีพครู') cls = 'bg-indigo-100 text-indigo-800';
+    else if (t === 'อาจารย์นิเทศก์วิชาเอก') cls = 'bg-blue-100 text-blue-800';
+    else if (t === 'ครูพี่เลี้ยง') cls = 'bg-amber-100 text-amber-900';
+    return `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${cls}">${escapeHtml(t)}</span>`;
+  }
+
+  function renderEvalsTable(evals) {
+    const tbody = document.getElementById('evalsTableBody');
+    if (!evals || evals.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="19" class="text-center py-10 text-slate-400">ไม่พบข้อมูลผลการประเมินตามเงื่อนไขที่เลือก</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = evals.map((e, idx) => `
+      <tr>
+        <td class="text-center text-slate-500">${idx + 1}</td>
+        <td><span class="px-2 py-0.5 rounded bg-slate-100 font-semibold text-xs">${escapeHtml(e.academic_year)}</span></td>
+        <td class="font-medium text-blue-900">${escapeHtml(e.student_id)}</td>
+        <td>
+          <div class="font-semibold text-slate-900">${escapeHtml(e.student_name)}</div>
+          <div class="text-[11px] text-slate-400">${escapeHtml(e.national_id)}</div>
+        </td>
+        <td>${escapeHtml(e.major)}</td>
+        <td>${getEvaluatorTypeBadgeHtml(e.evaluator_type)}</td>
+        <td>
+          <div class="font-medium text-slate-800">${escapeHtml((e.evaluator_prefix + ' ' + e.evaluator_name).trim())}</div>
+          <div class="text-[11px] text-slate-500">${escapeHtml(e.school_name)} (${escapeHtml(e.school_province)})</div>
+        </td>
+        <td class="text-center font-semibold bg-blue-50/40">${e.sum_1_1}</td>
+        <td class="text-center font-semibold bg-blue-50/40">${e.sum_1_2}</td>
+        <td class="text-center font-semibold bg-blue-50/40">${e.sum_1_3}</td>
+        <td class="text-center font-bold text-blue-950 bg-blue-100/60">${e.sum_part_1}</td>
+        <td class="text-center font-semibold bg-emerald-50/40">${e.sum_2_1}</td>
+        <td class="text-center font-semibold bg-emerald-50/40">${e.sum_2_2}</td>
+        <td class="text-center font-semibold bg-emerald-50/40">${e.sum_2_3}</td>
+        <td class="text-center font-semibold bg-emerald-50/40">${e.sum_2_4}</td>
+        <td class="text-center font-semibold bg-emerald-50/40">${e.sum_2_5}</td>
+        <td class="text-center font-bold text-emerald-950 bg-emerald-100/60">${e.sum_part_2}</td>
+        <td class="text-center font-heading font-bold text-amber-950 bg-amber-100/80 text-base">${e.total_score}</td>
+        <td class="text-center">
+          <div class="inline-flex gap-1.5">
+            <button type="button" onclick="openEvalDetailModal('${escapeHtml(e.eval_id)}')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-semibold cursor-pointer">ดูรายละเอียด</button>
+            <button type="button" onclick="confirmDeleteEvaluation('${escapeHtml(e.eval_id)}', '${escapeHtml(e.sheet_name || e.evaluator_type || '')}')" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold cursor-pointer">ลบ</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function renderStudentSummaryTable(list) {
+    const tbody = document.getElementById('studentSummaryTableBody');
+    if (!list || list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="20" class="text-center py-10 text-slate-400">ไม่พบข้อมูลนักศึกษาตามเงื่อนไขที่เลือก</td></tr>';
+      return;
+    }
+
+    const fmt = v => (v === null || v === undefined) ? '<span class="text-slate-300">-</span>' : v;
+
+    tbody.innerHTML = list.map((st, idx) => {
+      const badge = st.eval_count > 0
+        ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-semibold">ประเมินแล้ว (${st.eval_count})</span>`
+        : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold">ยังไม่ประเมิน</span>`;
+
+      return `
+        <tr>
+          <td class="text-center text-slate-500">${idx + 1}</td>
+          <td>${escapeHtml(st.academic_year)}</td>
+          <td class="font-medium text-blue-900">${escapeHtml(st.student_id)}</td>
+          <td class="text-slate-600">${escapeHtml(st.national_id)}</td>
+          <td class="font-semibold text-slate-900">${escapeHtml((st.prefix ? st.prefix + ' ' : '') + (st.first_name || ''))}</td>
+          <td class="font-semibold text-slate-900">${escapeHtml(st.last_name || '')}</td>
+          <td>${escapeHtml(st.major)}</td>
+          <td class="text-center">${escapeHtml(st.section || '-')}</td>
+          <td class="text-center">${badge}</td>
+          <td class="text-center bg-blue-50/40">${fmt(st.sum_1_1)}</td>
+          <td class="text-center bg-blue-50/40">${fmt(st.sum_1_2)}</td>
+          <td class="text-center bg-blue-50/40">${fmt(st.sum_1_3)}</td>
+          <td class="text-center font-bold text-blue-950 bg-blue-100/60">${fmt(st.sum_part_1)}</td>
+          <td class="text-center bg-emerald-50/40">${fmt(st.sum_2_1)}</td>
+          <td class="text-center bg-emerald-50/40">${fmt(st.sum_2_2)}</td>
+          <td class="text-center bg-emerald-50/40">${fmt(st.sum_2_3)}</td>
+          <td class="text-center bg-emerald-50/40">${fmt(st.sum_2_4)}</td>
+          <td class="text-center bg-emerald-50/40">${fmt(st.sum_2_5)}</td>
+          <td class="text-center font-bold text-emerald-950 bg-emerald-100/60">${fmt(st.sum_part_2)}</td>
+          <td class="text-center font-heading font-bold text-amber-950 bg-amber-100/80">${fmt(st.total_score)}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function renderStudentsManageTable(list) {
+    const tbody = document.getElementById('studentsManageTableBody');
+    const badge = document.getElementById('studentListCountBadge');
+    badge.textContent = `${(list || []).length} คน`;
+
+    if (!list || list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="10" class="text-center py-8 text-slate-400">ยังไม่มีข้อมูลนักศึกษาในระบบ กรุณาอัพโหลดไฟล์ทางด้านซ้าย</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = list.map(st => `
+      <tr>
+        <td class="text-center"><span class="px-2 py-0.5 rounded bg-slate-100 text-xs font-semibold">${escapeHtml(st.academic_year)}</span></td>
+        <td class="font-medium text-blue-900">${escapeHtml(st.student_id)}</td>
+        <td class="text-slate-600">${escapeHtml(st.national_id)}</td>
+        <td>${escapeHtml(st.prefix || '')}</td>
+        <td class="font-semibold text-slate-900">${escapeHtml(st.first_name || '')}</td>
+        <td class="font-semibold text-slate-900">${escapeHtml(st.last_name || '')}</td>
+        <td>${escapeHtml(st.major)}</td>
+        <td class="text-center">${escapeHtml(st.section || '-')}</td>
+        <td class="text-center">
+          ${st.eval_count > 0
+            ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-semibold">${st.eval_count} ครั้ง</span>`
+            : '<span class="text-xs text-slate-400">ยังไม่ประเมิน</span>'}
+        </td>
+        <td class="text-center">
+          <button type="button" onclick="confirmDeleteStudent('${escapeHtml(st.academic_year)}', '${escapeHtml(st.national_id)}', '${escapeHtml(st.display_name)}')" class="px-2 py-1 rounded bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold cursor-pointer">ลบ</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  // =========================================================================
+  // 8. Modal แสดงรายละเอียดผลการประเมินรายบุคคล (25 ข้อ)
+  // =========================================================================
+  function openEvalDetailModal(evalId) {
+    const list = (AppState.adminData && AppState.adminData.evaluations) || [];
+    const e = list.find(item => item.eval_id === evalId);
+    if (!e) return;
+
+    document.getElementById('modalEvalSubtitle').textContent = `รหัสการประเมิน: ${e.eval_id} | บันทึกเมื่อ: ${e.timestamp}`;
+
+    let questionsHtml = '';
+    EVALUATION_RUBRIC.forEach(part => {
+      const partSum = part.partId === 'part_1' ? e.sum_part_1 : e.sum_part_2;
+      questionsHtml += `
+        <div class="border border-slate-200 rounded-xl overflow-hidden">
+          <div class="${part.badgeClass} px-4 py-2.5 flex justify-between items-center font-heading font-semibold text-sm">
+            <span>${escapeHtml(part.title)}</span>
+            <span>รวม ${partSum} / ${part.maxScore} คะแนน</span>
+          </div>
+          <div class="divide-y divide-slate-100">
+      `;
+      part.sections.forEach(sec => {
+        const secVal = e[sec.sectionKey] || 0;
+        questionsHtml += `
+          <div class="p-3.5 bg-slate-50/70">
+            <div class="flex justify-between font-heading font-semibold text-slate-800 mb-2">
+              <span>${escapeHtml(sec.title)}</span>
+              <span class="text-blue-900">รวม ${secVal} / ${sec.maxScore}</span>
+            </div>
+            <div class="space-y-1.5">
+              ${sec.items.map(it => `
+                <div class="flex justify-between items-start gap-3 text-xs bg-white px-3 py-2 rounded-lg border border-slate-200/70">
+                  <span class="text-slate-700">${escapeHtml(it.no)} ${escapeHtml(it.text)}</span>
+                  <span class="px-2 py-0.5 rounded bg-blue-900 text-white font-heading font-bold shrink-0">${(e.scores && e.scores[it.key]) || 0}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      });
+      questionsHtml += '</div></div>';
+    });
+
+    document.getElementById('modalEvalContent').innerHTML = `
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+          <div class="font-heading font-bold text-blue-950 border-b border-slate-200 pb-1.5 mb-2">ข้อมูลนักศึกษา</div>
+          <div><span class="text-slate-500">ชื่อ-นามสกุล:</span> <strong>${escapeHtml(e.student_name)}</strong></div>
+          <div><span class="text-slate-500">รหัสนักศึกษา:</span> ${escapeHtml(e.student_id)}</div>
+          <div><span class="text-slate-500">เลขบัตรประชาชน:</span> ${escapeHtml(formatThaiCitizenId(e.national_id))}</div>
+          <div><span class="text-slate-500">สาขาวิชา / คณะ:</span> ${escapeHtml(e.major)} / ${escapeHtml(e.faculty)}</div>
+          <div><span class="text-slate-500">ปีการศึกษา:</span> <strong>${escapeHtml(e.academic_year)}</strong></div>
+        </div>
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+          <div class="font-heading font-bold text-blue-950 border-b border-slate-200 pb-1.5 mb-2">ข้อมูลผู้ประเมินและสถานศึกษา</div>
+          <div><span class="text-slate-500">ประเภทผู้ประเมิน:</span> ${getEvaluatorTypeBadgeHtml(e.evaluator_type)}</div>
+          <div><span class="text-slate-500">ผู้ประเมิน:</span> <strong>${escapeHtml((e.evaluator_prefix + ' ' + e.evaluator_name).trim())}</strong></div>
+          <div><span class="text-slate-500">หน่วยงาน:</span> ${escapeHtml(e.organization_name)}</div>
+          <div><span class="text-slate-500">สถานศึกษา:</span> ${escapeHtml(e.school_name)} (อ.${escapeHtml(e.school_district)} จ.${escapeHtml(e.school_province)})</div>
+          <div><span class="text-slate-500">สังกัด:</span> ${escapeHtml(e.school_affiliation)}</div>
+          <div><span class="text-slate-500">ขนาดสถานศึกษา:</span> ${escapeHtml(e.school_size)} | <span class="text-slate-500">วิชาที่สอน:</span> ${escapeHtml(e.teaching_subject)}</div>
+          <div><span class="text-slate-500">ความสัมพันธ์สาขา:</span> ${escapeHtml(e.major_relation)}</div>
+        </div>
+      </div>
+
+      <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2">
+        <span class="font-semibold text-amber-950">คำรับรองของผู้ประเมิน: ${escapeHtml(e.certified || 'รับรองแล้ว')}</span>
+        <span class="font-heading font-bold text-lg text-blue-950">คะแนนรวมทั้งหมด: ${e.total_score} / 100 คะแนน</span>
+      </div>
+
+      <div class="space-y-4">${questionsHtml}</div>
+    `;
+
+    document.getElementById('evalDetailModal').classList.remove('hidden');
+  }
+
+  function closeEvalDetailModal() {
+    document.getElementById('evalDetailModal').classList.add('hidden');
+  }
+
+  // =========================================================================
+  // 9. อัพโหลดไฟล์ข้อมูลนักศึกษาทั้งไฟล์ (Excel / CSV) ด้วย SheetJS
+  // =========================================================================
+  function setupUploadDropzone() {
+    const zone = document.getElementById('uploadDropzone');
+    if (!zone) return;
+
+    zone.addEventListener('dragover', e => {
+      e.preventDefault();
+      zone.classList.add('dragover');
+    });
+    zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+    zone.addEventListener('drop', e => {
+      e.preventDefault();
+      zone.classList.remove('dragover');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        parseStudentUploadFile(e.dataTransfer.files[0]);
+      }
+    });
+  }
+
+  function handleStudentFileSelected(event) {
+    const file = event.target.files && event.target.files[0];
+    if (file) parseStudentUploadFile(file);
+  }
+
+  function pickColValue(rowObj, candidateKeys, allowPartial = true) {
+    const keys = Object.keys(rowObj);
+    // รอบที่ 1: ตรวจสอบชื่อคอลัมน์ตรงกันเป๊ะก่อน (ป้องกัน "ชื่อ" ไปจับโดน "คำนำหน้าชื่อ" หรือ "ชื่อ-นามสกุล")
+    for (const cand of candidateKeys) {
+      const normalizedCand = cand.toLowerCase().replace(/[\s_\-\.]/g, '');
+      for (const k of keys) {
+        const normalizedKey = String(k).toLowerCase().replace(/[\s_\-\.]/g, '');
+        if (normalizedKey === normalizedCand) {
+          const val = rowObj[k];
+          if (val !== undefined && val !== null && String(val).trim() !== '') {
+            return String(val).trim();
+          }
+        }
+      }
+    }
+    if (!allowPartial) return '';
+
+    // รอบที่ 2: ตรวจสอบแบบมีคำบางส่วนตรงกัน
+    for (const cand of candidateKeys) {
+      const normalizedCand = cand.toLowerCase().replace(/[\s_\-\.]/g, '');
+      for (const k of keys) {
+        const normalizedKey = String(k).toLowerCase().replace(/[\s_\-\.]/g, '');
+        if (normalizedKey.includes(normalizedCand)) {
+          const val = rowObj[k];
+          if (val !== undefined && val !== null && String(val).trim() !== '') {
+            return String(val).trim();
+          }
+        }
+      }
+    }
+    return '';
+  }
+
+  function parseStudentUploadFile(file) {
+    const reader = new FileReader();
+    reader.onload = e => {
+      try {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: 'array', raw: false });
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        const jsonRows = XLSX.utils.sheet_to_json(firstSheet, { defval: '', raw: false });
+
+        if (!jsonRows || jsonRows.length === 0) {
+          Swal.fire({ icon: 'warning', title: 'ไม่พบข้อมูลในไฟล์', text: 'ไฟล์ที่เลือกไม่มีแถวข้อมูลนักศึกษา' });
+          return;
+        }
+
+        const defaultYear = document.getElementById('uploadDefaultYear').value.trim() || String(new Date().getFullYear() + 543);
+        const parsed = [];
+        let invalidCount = 0;
+
+        jsonRows.forEach(row => {
+          const nidRaw = pickColValue(row, [
+            'เลขบัตรประจำตัวประชาชน', 'รหัสบัตรประจำตัวประชาชน', 'เลขบัตรประชาชน',
+            'บัตรประชาชน', 'เลขประจำตัวประชาชน', 'national_id', 'citizen_id', 'idcard', 'cid'
+          ]);
+          const nid = nidRaw.replace(/\D/g, '');
+
+          let firstName = pickColValue(row, ['ชื่อ', 'ชื่อจริง', 'ชื่อนักศึกษา', 'first_name', 'firstname', 'fname'], false);
+          let lastName = pickColValue(row, ['นามสกุล', 'สกุล', 'last_name', 'lastname', 'lname'], false);
+
+          if (!firstName) {
+            const combined = pickColValue(row, ['ชื่อ-นามสกุล', 'ชื่อนามสกุล', 'ชื่อสกุล', 'full_name', 'fullname', 'student_name']);
+            if (combined) {
+              const parts = combined.replace(/\s+/g, ' ').trim().split(' ');
+              firstName = parts.shift() || '';
+              lastName = lastName || parts.join(' ');
+            }
+          }
+
+          if (nid.length !== 13 || !firstName) {
+            invalidCount++;
+            return;
+          }
+
+          parsed.push({
+            academic_year: pickColValue(row, ['ปีการศึกษา', 'academic_year', 'year']) || defaultYear,
+            student_id: pickColValue(row, ['รหัสนักศึกษา', 'รหัสนศ', 'student_id', 'std_id']),
+            national_id: nid,
+            prefix: pickColValue(row, ['คำนำหน้า', 'คำนำหน้าชื่อ', 'prefix', 'title']),
+            first_name: firstName,
+            last_name: lastName,
+            major: pickColValue(row, ['สาขาวิชา', 'สาขา', 'วิชาเอก', 'major', 'program']) || 'ไม่ระบุสาขาวิชา',
+            section: pickColValue(row, ['หมู่เรียน', 'กลุ่มเรียน', 'หมู่', 'section', 'group', 'sec']),
+            faculty: pickColValue(row, ['คณะ', 'faculty']) || 'คณะครุศาสตร์'
+          });
+        });
+
+        if (parsed.length === 0) {
+          Swal.fire({
+            icon: 'error',
+            title: 'รูปแบบคอลัมน์ไม่ถูกต้อง',
+            text: 'ไม่พบข้อมูลที่มีเลขบัตรประจำตัวประชาชน 13 หลัก และชื่อนักศึกษา กรุณาดาวน์โหลดไฟล์แม่แบบ (.xlsx) เป็นตัวอย่างครับ'
+          });
+          return;
+        }
+
+        AppState.pendingUploadRows = parsed;
+        document.getElementById('uploadPreviewStats').textContent =
+          `ไฟล์: ${file.name} | พร้อมอัพโหลด ${parsed.length} คน` + (invalidCount > 0 ? ` (ข้ามแถวไม่สมบูรณ์ ${invalidCount} แถว)` : '');
+
+        const previewRows = parsed.slice(0, 30);
+        document.getElementById('uploadPreviewBody').innerHTML = previewRows.map(r => `
+          <tr>
+            <td class="text-center">${escapeHtml(r.academic_year)}</td>
+            <td>${escapeHtml(r.student_id)}</td>
+            <td>${escapeHtml(r.national_id)}</td>
+            <td>${escapeHtml(r.prefix)}</td>
+            <td>${escapeHtml(r.first_name)}</td>
+            <td>${escapeHtml(r.last_name)}</td>
+            <td>${escapeHtml(r.major)}</td>
+            <td class="text-center">${escapeHtml(r.section || '-')}</td>
+          </tr>
+        `).join('') + (parsed.length > 30 ? `<tr><td colspan="8" class="text-center text-slate-400">... และอีก ${parsed.length - 30} รายการ ...</td></tr>` : '');
+
+        document.getElementById('uploadPreviewBox').classList.remove('hidden');
+      } catch (err) {
+        Swal.fire({ icon: 'error', title: 'อ่านไฟล์ไม่สำเร็จ', text: err.message });
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function clearUploadPreview() {
+    AppState.pendingUploadRows = [];
+    document.getElementById('studentFileInput').value = '';
+    document.getElementById('uploadPreviewBox').classList.add('hidden');
+  }
+
+  async function confirmUploadStudents() {
+    if (!AppState.pendingUploadRows || AppState.pendingUploadRows.length === 0) return;
+
+    const mode = document.getElementById('uploadMode').value;
+    const defaultYear = document.getElementById('uploadDefaultYear').value.trim();
+
+    if (mode === 'replace_year') {
+      const ok = await Swal.fire({
+        icon: 'warning',
+        title: 'ยืนยันการแทนที่ข้อมูลเดิม?',
+        text: `ระบบจะล้างรายชื่อนักศึกษาเดิมในปีการศึกษาที่มีอยู่ในไฟล์ แล้วแทนที่ด้วยข้อมูลใหม่จำนวน ${AppState.pendingUploadRows.length} คน`,
+        showCancelButton: true,
+        confirmButtonText: 'ยืนยันแทนที่ข้อมูล',
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonColor: '#dc2626'
+      });
+      if (!ok.isConfirmed) return;
+    }
+
+    setLoading(true, `กำลังอัพโหลดข้อมูลนักศึกษา ${AppState.pendingUploadRows.length} รายการ...`);
+    try {
+      const res = await runServer('uploadStudentsBatch', AppState.adminToken, AppState.pendingUploadRows, mode, defaultYear);
+      setLoading(false);
+
+      if (!res || !res.success) {
+        Swal.fire({ icon: 'error', title: 'อัพโหลดไม่สำเร็จ', text: (res && res.message) || 'เกิดข้อผิดพลาด' });
+        return;
+      }
+
+      clearUploadPreview();
+      Swal.fire({
+        icon: 'success',
+        title: 'อัพโหลดข้อมูลนักศึกษาสำเร็จ!',
+        html: `นำเข้าทั้งหมด <strong>${res.stats.processed}</strong> คน (เพิ่มใหม่ ${res.stats.inserted} / อัปเดต ${res.stats.updated})<br>รวมนักศึกษาทั้งหมดในฐานข้อมูล: <strong>${res.stats.totalInDatabase}</strong> คน`
+      });
+      loadAdminDashboard();
+    } catch (err) {
+      setLoading(false);
+      Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: err.message });
+    }
+  }
+
+  function downloadStudentTemplate() {
+    const thaiYear = String(new Date().getFullYear() + 543);
+    const sampleData = [
+      {
+        'ปีการศึกษา': thaiYear,
+        'รหัสนักศึกษา': '651101001',
+        'เลขบัตรประจำตัวประชาชน': '1149900123456',
+        'คำนำหน้า': 'นางสาว',
+        'ชื่อ': 'สมหญิง',
+        'นามสกุล': 'รักเรียน',
+        'สาขาวิชา': 'คณิตศาสตร์',
+        'หมู่เรียน': '65.1',
+        'คณะ': 'คณะครุศาสตร์'
+      },
+      {
+        'ปีการศึกษา': thaiYear,
+        'รหัสนักศึกษา': '651102002',
+        'เลขบัตรประจำตัวประชาชน': '1149900654321',
+        'คำนำหน้า': 'นาย',
+        'ชื่อ': 'สมชาย',
+        'นามสกุล': 'ใจดี',
+        'สาขาวิชา': 'ภาษาไทย',
+        'หมู่เรียน': '65.2',
+        'คณะ': 'คณะครุศาสตร์'
+      }
+    ];
+    const ws = XLSX.utils.json_to_sheet(sampleData);
+    ws['!cols'] = [
+      { wch: 12 }, { wch: 16 }, { wch: 24 }, { wch: 12 }, { wch: 18 }, { wch: 20 }, { wch: 22 }, { wch: 12 }, { wch: 18 }
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Students');
+    XLSX.writeFile(wb, `แม่แบบรายชื่อนักศึกษา_ARU-SPC_${thaiYear}.xlsx`);
+  }
+
+  // =========================================================================
+  // 10. ลบรายการ / ส่งออก Excel / ตั้งค่าระบบ
+  // =========================================================================
+  async function confirmDeleteStudent(academicYear, nationalId, displayName) {
+    const ok = await Swal.fire({
+      icon: 'warning',
+      title: 'ยืนยันลบข้อมูลนักศึกษา?',
+      text: `ต้องการลบ "${displayName}" (ปีการศึกษา ${academicYear}) ออกจากรายชื่อหรือไม่?`,
+      showCancelButton: true,
+      confirmButtonText: 'ลบข้อมูล',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#dc2626'
+    });
+    if (!ok.isConfirmed) return;
+
+    setLoading(true, 'กำลังลบข้อมูลนักศึกษา...');
+    try {
+      const res = await runServer('deleteStudentRecord', AppState.adminToken, academicYear, nationalId);
+      setLoading(false);
+      if (res && res.success) {
+        loadAdminDashboard();
+      } else {
+        Swal.fire({ icon: 'error', title: 'ลบไม่สำเร็จ', text: (res && res.message) || 'เกิดข้อผิดพลาด' });
+      }
+    } catch (err) {
+      setLoading(false);
+      Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: err.message });
+    }
+  }
+
+  async function confirmDeleteEvaluation(evalId, sheetName) {
+    const ok = await Swal.fire({
+      icon: 'warning',
+      title: 'ยืนยันลบผลการประเมิน?',
+      text: `ต้องการลบรายการประเมินรหัส ${evalId}${sheetName ? ' (ชีต: ' + sheetName + ')' : ''} ใช่หรือไม่? (ไม่สามารถกู้คืนได้)`,
+      showCancelButton: true,
+      confirmButtonText: 'ลบรายการ',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#dc2626'
+    });
+    if (!ok.isConfirmed) return;
+
+    setLoading(true, 'กำลังลบรายการประเมิน...');
+    try {
+      const res = await runServer('deleteEvaluationRecord', AppState.adminToken, evalId, sheetName || '');
+      setLoading(false);
+      if (res && res.success) {
+        loadAdminDashboard();
+      } else {
+        Swal.fire({ icon: 'error', title: 'ลบไม่สำเร็จ', text: (res && res.message) || 'เกิดข้อผิดพลาด' });
+      }
+    } catch (err) {
+      setLoading(false);
+      Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: err.message });
+    }
+  }
+
+  function exportEvaluationsToExcel() {
+    const evals = (AppState.adminData && AppState.adminData.evaluations) || [];
+    if (evals.length === 0) {
+      Swal.fire({ icon: 'info', title: 'ไม่มีข้อมูลสำหรับส่งออก', text: 'ไม่พบรายการประเมินตามตัวกรองที่เลือก' });
+      return;
+    }
+
+    const rows = evals.map((e, idx) => {
+      const obj = {
+        'ลำดับ': idx + 1,
+        'รหัสการประเมิน': e.eval_id,
+        'วันเวลาที่ประเมิน': e.timestamp,
+        'ปีการศึกษา': e.academic_year,
+        'รหัสนักศึกษา': e.student_id,
+        'เลขบัตรประจำตัวประชาชน': e.national_id,
+        'ชื่อ-นามสกุลนักศึกษา': e.student_name,
+        'สาขาวิชา': e.major,
+        'คณะ': e.faculty,
+        'ประเภทผู้ประเมิน': e.evaluator_type || '',
+        'คำนำหน้าผู้ประเมิน': e.evaluator_prefix,
+        'ชื่อ-นามสกุลผู้ประเมิน': e.evaluator_name,
+        'หน่วยงาน': e.organization_name,
+        'สถานศึกษาที่ปฏิบัติการสอน': e.school_name,
+        'อำเภอ': e.school_district,
+        'จังหวัด': e.school_province,
+        'สังกัด': e.school_affiliation,
+        'ขนาดสถานศึกษา': e.school_size,
+        'วิชาที่ปฏิบัติการสอน': e.teaching_subject,
+        'ความสัมพันธ์สาขาวิชาเอก': e.major_relation,
+        'รวม 1.1 (20)': e.sum_1_1,
+        'รวม 1.2 (24)': e.sum_1_2,
+        'รวม 1.3 (16)': e.sum_1_3,
+        'รวมด้านที่ 1 ปฏิบัติงาน (60)': e.sum_part_1,
+        'รวม 2.1 (8)': e.sum_2_1,
+        'รวม 2.2 (8)': e.sum_2_2,
+        'รวม 2.3 (8)': e.sum_2_3,
+        'รวม 2.4 (8)': e.sum_2_4,
+        'รวม 2.5 (8)': e.sum_2_5,
+        'รวมด้านที่ 2 ปฏิบัติตน (40)': e.sum_part_2,
+        'คะแนนรวมทั้งหมด (100)': e.total_score,
+        'คำรับรอง': e.certified
+      };
+      // แนบคะแนนรายข้อ 25 ข้อต่อท้ายด้วย
+      EVALUATION_RUBRIC.forEach(part => {
+        part.sections.forEach(sec => {
+          sec.items.forEach((it, i) => {
+            obj[`ข้อ ${sec.code}.${i + 1}`] = (e.scores && e.scores[it.key]) || 0;
+          });
+        });
+      });
+      return obj;
+    });
+
+    const yearTag = document.getElementById('filterAcademicYear').value || 'ทุกปีการศึกษา';
+    const majorTag = document.getElementById('filterMajor').value || 'ทุกสาขาวิชา';
+    const typeTag = document.getElementById('filterEvaluatorType').value || 'ทุกประเภทผู้ประเมิน';
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'ผลการประเมิน');
+    XLSX.writeFile(wb, `รายงานผลการประเมินรายครั้ง_ARU-SPC_${yearTag}_${majorTag}_${typeTag}.xlsx`);
+  }
+
+  function renderReportTable(rows) {
+    const tbody = document.getElementById('reportTableBody');
+    if (!tbody) return;
+    if (!rows || rows.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="33" class="text-center py-10 text-slate-400">ไม่พบข้อมูลนักศึกษาตามเงื่อนไขที่เลือก</td></tr>';
+      return;
+    }
+
+    const fmtScore = (block, field) => {
+      if (!block || block[field] === null || block[field] === undefined) {
+        return '<span class="text-slate-300">-</span>';
+      }
+      return block[field];
+    };
+
+    const scoreCells = (block, bgClass, rightBorderClass) => `
+      <td class="text-center font-semibold ${bgClass}">${fmtScore(block, 'sum_1_1')}</td>
+      <td class="text-center font-semibold ${bgClass}">${fmtScore(block, 'sum_1_2')}</td>
+      <td class="text-center font-semibold ${bgClass}">${fmtScore(block, 'sum_1_3')}</td>
+      <td class="text-center font-semibold ${bgClass}">${fmtScore(block, 'sum_2_1')}</td>
+      <td class="text-center font-semibold ${bgClass}">${fmtScore(block, 'sum_2_2')}</td>
+      <td class="text-center font-semibold ${bgClass}">${fmtScore(block, 'sum_2_3')}</td>
+      <td class="text-center font-semibold ${bgClass}">${fmtScore(block, 'sum_2_4')}</td>
+      <td class="text-center font-semibold ${bgClass} ${rightBorderClass}">${fmtScore(block, 'sum_2_5')}</td>
+    `;
+
+    tbody.innerHTML = rows.map((r, idx) => `
+      <tr>
+        <td class="text-center text-slate-500 border-r border-slate-200">${idx + 1}</td>
+        <td class="text-slate-700 font-mono text-xs border-r border-slate-200">${escapeHtml(r.national_id)}</td>
+        <td class="font-semibold text-slate-900 border-r border-slate-200">${escapeHtml(r.display_name)}</td>
+        <td class="border-r border-slate-200">${escapeHtml(r.major)}</td>
+        <td class="text-center font-bold text-blue-900 border-r border-slate-200" title="${escapeHtml(r.relation_text || '')}">${r.relation_code ? r.relation_code : '<span class="text-slate-300">-</span>'}</td>
+        <td class="border-r border-slate-200">${escapeHtml(r.teaching_subject || '-')}</td>
+        <td class="text-slate-700 border-r border-slate-200">${escapeHtml(r.prof_evaluator_name || '-')}</td>
+        <td class="text-slate-700 border-r border-slate-200">${escapeHtml(r.major_evaluator_name || '-')}</td>
+        <td class="text-slate-700 border-r-2 border-slate-300">${escapeHtml(r.mentor_evaluator_name || '-')}</td>
+        ${scoreCells(r.prof, 'bg-indigo-50/35', 'border-r-2 border-indigo-200')}
+        ${scoreCells(r.major_sup, 'bg-blue-50/35', 'border-r-2 border-blue-200')}
+        ${scoreCells(r.mentor, 'bg-amber-50/35', '')}
+      </tr>
+    `).join('');
+  }
+
+  function exportReportToExcel() {
+    const rows = (AppState.adminData && AppState.adminData.reportRows) || [];
+    if (rows.length === 0) {
+      Swal.fire({ icon: 'info', title: 'ไม่มีข้อมูลสำหรับส่งออก', text: 'ไม่พบข้อมูลรายงานผลการประเมินตามตัวกรองที่เลือก' });
+      return;
+    }
+
+    const subHeaders = [
+      '1.1 ด้านการปฏิบัติหน้าที่ครู\n(คะแนนเต็ม 20 คะแนน)',
+      '1.2 ด้านการจัดการเรียนรู้\n(คะแนนเต็ม 24 คะแนน)',
+      '1.3 ด้านความสัมพันธ์กับผู้ปกครองและชุมชน\n(คะแนนเต็ม 16 คะแนน)',
+      '2.1 จรรยาบรรณต่อตนเอง\n(คะแนนเต็ม 8 คะแนน)',
+      '2.2 จรรยาบรรณต่อวิชาชีพ\n(คะแนนเต็ม 8 คะแนน)',
+      '2.3 จรรยาบรรณต่อผู้รับบริการ\n(คะแนนเต็ม 8 คะแนน)',
+      '2.4 จรรยาบรรณต่อผู้ร่วมประกอบวิชาชีพ\n(คะแนนเต็ม 8 คะแนน)',
+      '2.5 จรรยาบรรณต่อสังคม\n(คะแนนเต็ม 8 คะแนน)'
+    ];
+
+    const headerRow1 = [
+      'ลำดับ',
+      'เลขบัตรประชาชน',
+      'ชื่อ-นามสกุล',
+      'วิชาเอก',
+      'ความสัมพันธ์ \n(ใส่เป็นตัวเลข 1-3 ตัวอย่างในชีทความสัมพันธ์)',
+      'วิชาที่ปฏิบัติการสอนในสถานศึกษา',
+      'อาจารย์นิเทศก์วิชาครู',
+      'อาจารย์นิเทศก์วิชาเอก',
+      'ครูพี่เลี้ยง',
+      'อาจารย์นิเทศก์วิชาครู', '', '', '', '', '', '', '',
+      'อาจารย์นิเทศก์วิชาเอก', '', '', '', '', '', '', '',
+      'ครูพี่เลี้ยง', '', '', '', '', '', '', ''
+    ];
+
+    const headerRow2 = [
+      '', '', '', '', '', '', '', '', '',
+      ...subHeaders,
+      ...subHeaders,
+      ...subHeaders
+    ];
+
+    const scoreArr = block => block
+      ? [block.sum_1_1, block.sum_1_2, block.sum_1_3, block.sum_2_1, block.sum_2_2, block.sum_2_3, block.sum_2_4, block.sum_2_5]
+      : ['', '', '', '', '', '', '', ''];
+
+    const aoa = [headerRow1, headerRow2];
+    rows.forEach((r, idx) => {
+      aoa.push([
+        idx + 1,
+        String(r.national_id || ''),
+        r.display_name || '',
+        r.major || '',
+        r.relation_code || '',
+        r.teaching_subject || '',
+        r.prof_evaluator_name || '',
+        r.major_evaluator_name || '',
+        r.mentor_evaluator_name || '',
+        ...scoreArr(r.prof),
+        ...scoreArr(r.major_sup),
+        ...scoreArr(r.mentor)
+      ]);
+    });
+
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    // ผสานเซลล์หัวตาราง 2 แถวให้ตรงตามแบบฟอร์มรายงาน
+    ws['!merges'] = [
+      { s: { r: 0, c: 0 }, e: { r: 1, c: 0 } },
+      { s: { r: 0, c: 1 }, e: { r: 1, c: 1 } },
+      { s: { r: 0, c: 2 }, e: { r: 1, c: 2 } },
+      { s: { r: 0, c: 3 }, e: { r: 1, c: 3 } },
+      { s: { r: 0, c: 4 }, e: { r: 1, c: 4 } },
+      { s: { r: 0, c: 5 }, e: { r: 1, c: 5 } },
+      { s: { r: 0, c: 6 }, e: { r: 1, c: 6 } },
+      { s: { r: 0, c: 7 }, e: { r: 1, c: 7 } },
+      { s: { r: 0, c: 8 }, e: { r: 1, c: 8 } },
+      { s: { r: 0, c: 9 }, e: { r: 0, c: 16 } },
+      { s: { r: 0, c: 17 }, e: { r: 0, c: 24 } },
+      { s: { r: 0, c: 25 }, e: { r: 0, c: 32 } }
+    ];
+
+    // บังคับคอลัมน์เลขบัตรประชาชนเป็น Text เพื่อไม่ให้ Excel แปลงเป็น 1.14E+12
+    for (let rIdx = 2; rIdx < aoa.length; rIdx++) {
+      const cellRef = XLSX.utils.encode_cell({ r: rIdx, c: 1 });
+      if (ws[cellRef]) {
+        ws[cellRef].t = 's';
+        ws[cellRef].z = '@';
+      }
+    }
+
+    ws['!cols'] = [
+      { wch: 7 }, { wch: 18 }, { wch: 24 }, { wch: 20 }, { wch: 16 }, { wch: 22 },
+      { wch: 22 }, { wch: 22 }, { wch: 22 },
+      ...Array(24).fill({ wch: 14 })
+    ];
+
+    const relationSheet = XLSX.utils.aoa_to_sheet([
+      ['ลำดับ', 'ความสัมพันธ์'],
+      [1, '(1) ตรงกับกลุ่มสาระการเรียนรู้ในหลักสูตรการศึกษาขั้นพื้นฐาน หรือประเภทวิชาในหลักสูตรประกาศนียบัตรวิชาชีพ หรือประกาศนียบัตรวิชาชีพชั้นสูง'],
+      [2, '(2) สัมพันธ์กับกลุ่มสาระการเรียนรู้ในหลักสูตรการศึกษาขั้นพื้นฐาน หรือประเภทวิชา ในหลักสูตรประกาศนียบัตรวิชาชีพ หรือประกาศนียบัตรวิชาชีพชั้นสูง'],
+      [3, '(3) ไม่ตรง/ไม่สัมพันธ์กับกลุ่มสาระการเรียนรู้ในหลักสูตรการศึกษาขั้นพื้นฐาน หรือประเภทวิชาในหลักสูตรประกาศนียบัตรวิชาชีพ หรือประกาศนียบัตรวิชาชีพชั้นสูง']
+    ]);
+    relationSheet['!cols'] = [{ wch: 8 }, { wch: 110 }];
+
+    const yearTag = document.getElementById('filterAcademicYear').value || 'ทุกปีการศึกษา';
+    const majorTag = document.getElementById('filterMajor').value || 'ทุกสาขาวิชา';
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'รายงานผลการประเมิน');
+    XLSX.utils.book_append_sheet(wb, relationSheet, 'ความสัมพันธ์');
+    XLSX.writeFile(wb, `รายงานผลการประเมิน_ARU-SPC_${yearTag}_${majorTag}.xlsx`);
+  }
+
+  function exportStudentSummaryToExcel() {
+    const list = (AppState.adminData && AppState.adminData.studentSummaries) || [];
+    if (list.length === 0) {
+      Swal.fire({ icon: 'info', title: 'ไม่มีข้อมูลสำหรับส่งออก', text: 'ไม่พบรายชื่อนักศึกษาตามตัวกรองที่เลือก' });
+      return;
+    }
+
+    const rows = list.map((st, idx) => ({
+      'ลำดับ': idx + 1,
+      'ปีการศึกษา': st.academic_year,
+      'รหัสนักศึกษา': st.student_id,
+      'เลขบัตรประจำตัวประชาชน': st.national_id,
+      'คำนำหน้า': st.prefix || '',
+      'ชื่อ': st.first_name || '',
+      'นามสกุล': st.last_name || '',
+      'สาขาวิชา': st.major,
+      'หมู่เรียน': st.section || '',
+      'คณะ': st.faculty,
+      'จำนวนครั้งที่ประเมิน': st.eval_count,
+      'สถานะ': st.eval_count > 0 ? 'ประเมินแล้ว' : 'ยังไม่ประเมิน',
+      'สถานศึกษาล่าสุด': st.latest_school,
+      '1.1 การปฏิบัติหน้าที่ครู (20)': st.sum_1_1 !== null ? st.sum_1_1 : '',
+      '1.2 การจัดการเรียนรู้ (24)': st.sum_1_2 !== null ? st.sum_1_2 : '',
+      '1.3 ผู้ปกครองและชุมชน (16)': st.sum_1_3 !== null ? st.sum_1_3 : '',
+      'รวมด้านที่ 1 (60)': st.sum_part_1 !== null ? st.sum_part_1 : '',
+      '2.1 จรรยาบรรณต่อตนเอง (8)': st.sum_2_1 !== null ? st.sum_2_1 : '',
+      '2.2 จรรยาบรรณต่อวิชาชีพ (8)': st.sum_2_2 !== null ? st.sum_2_2 : '',
+      '2.3 จรรยาบรรณต่อผู้รับบริการ (8)': st.sum_2_3 !== null ? st.sum_2_3 : '',
+      '2.4 จรรยาบรรณต่อผู้ร่วมวิชาชีพ (8)': st.sum_2_4 !== null ? st.sum_2_4 : '',
+      '2.5 จรรยาบรรณต่อสังคม (8)': st.sum_2_5 !== null ? st.sum_2_5 : '',
+      'รวมด้านที่ 2 (40)': st.sum_part_2 !== null ? st.sum_part_2 : '',
+      'คะแนนรวมทั้งหมด (100)': st.total_score !== null ? st.total_score : ''
+    }));
+
+    const yearTag = document.getElementById('filterAcademicYear').value || 'ทุกปีการศึกษา';
+    const majorTag = document.getElementById('filterMajor').value || 'ทุกสาขาวิชา';
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'สรุปรายบุคคล');
+    XLSX.writeFile(wb, `สรุปคะแนนรายบุคคล_ARU-SPC_${yearTag}_${majorTag}.xlsx`);
+  }
+
+  async function handleChangeAdminPassword(event) {
+    event.preventDefault();
+    const cur = document.getElementById('currentAdminPass').value;
+    const nw = document.getElementById('newAdminPass').value;
+    const cf = document.getElementById('confirmAdminPass').value;
+
+    if (nw !== cf) {
+      Swal.fire({ icon: 'warning', title: 'รหัสผ่านไม่ตรงกัน', text: 'กรุณากรอกรหัสผ่านใหม่และยืนยันรหัสผ่านให้ตรงกัน' });
+      return;
+    }
+
+    setLoading(true, 'กำลังเปลี่ยนรหัสผ่าน...');
+    try {
+      const res = await runServer('updateAdminPassword', AppState.adminToken, cur, nw);
+      setLoading(false);
+      if (res && res.success) {
+        event.target.reset();
+        Swal.fire({ icon: 'success', title: 'สำเร็จ', text: res.message });
+      } else {
+        Swal.fire({ icon: 'error', title: 'ไม่สำเร็จ', text: (res && res.message) || 'เกิดข้อผิดพลาด' });
+      }
+    } catch (err) {
+      setLoading(false);
+      Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: err.message });
+    }
+  }
+
+  async function handleUpdateSpreadsheet(event) {
+    event.preventDefault();
+    const val = document.getElementById('spreadsheetIdInput').value.trim();
+    if (!val) return;
+
+    setLoading(true, 'กำลังเชื่อมต่อ Google Sheet...');
+    try {
+      const res = await runServer('updateSpreadsheetConnection', AppState.adminToken, val);
+      setLoading(false);
+      if (res && res.success) {
+        document.getElementById('spreadsheetIdInput').value = '';
+        Swal.fire({ icon: 'success', title: 'เชื่อมต่อสำเร็จ', text: res.message });
+        loadAdminDashboard();
+      } else {
+        Swal.fire({ icon: 'error', title: 'เชื่อมต่อไม่สำเร็จ', text: (res && res.message) || 'เกิดข้อผิดพลาด' });
+      }
+    } catch (err) {
+      setLoading(false);
+      Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: err.message });
+    }
+  }
+</script>

@@ -1,0 +1,239 @@
+<style>
+  :root {
+    --aru-navy: #163056;
+    --aru-navy-light: #22467a;
+    --aru-gold: #c6972c;
+    --aru-gold-light: #f7eed5;
+    --aru-bg: #f3f6fb;
+    --aru-border: #dce4f0;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    font-family: 'Sarabun', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--aru-bg);
+    color: #1e293b;
+    margin: 0;
+    padding: 0;
+    line-height: 1.6;
+  }
+
+  h1, h2, h3, h4, .font-heading {
+    font-family: 'Prompt', 'Sarabun', sans-serif;
+  }
+
+  /* แถบส่วนหัว ARU */
+  .aru-header {
+    background: linear-gradient(135deg, #102542 0%, #1d3f72 60%, #27518f 100%);
+    border-bottom: 4px solid var(--aru-gold);
+  }
+
+  .aru-badge-gold {
+    background: linear-gradient(135deg, #d8aa3b 0%, #b5841c 100%);
+    color: #fff;
+  }
+
+  /* การ์ดมาตรฐาน */
+  .aru-card {
+    background: #ffffff;
+    border: 1px solid var(--aru-border);
+    border-radius: 1rem;
+    box-shadow: 0 4px 16px rgba(16, 37, 66, 0.05);
+  }
+
+  /* ช่องกรอกข้อมูล */
+  .aru-input, .aru-select {
+    width: 100%;
+    padding: 0.625rem 0.875rem;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 0.625rem;
+    background-color: #ffffff;
+    font-size: 0.975rem;
+    color: #0f172a;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .aru-input:focus, .aru-select:focus {
+    outline: none;
+    border-color: var(--aru-navy-light);
+    box-shadow: 0 0 0 3px rgba(34, 70, 122, 0.14);
+  }
+
+  .aru-label {
+    display: block;
+    font-weight: 600;
+    font-size: 0.925rem;
+    color: #1e293b;
+    margin-bottom: 0.35rem;
+  }
+
+  .req-star {
+    color: #dc2626;
+    margin-left: 2px;
+  }
+
+  /* ปุ่มติ๊กคะแนน 1 2 3 4 */
+  .score-radio-group {
+    display: inline-flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  .score-radio-input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+  }
+
+  .score-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.65rem;
+    height: 2.65rem;
+    border-radius: 0.65rem;
+    border: 2px solid #cbd5e1;
+    background: #ffffff;
+    color: #475569;
+    font-family: 'Prompt', sans-serif;
+    font-weight: 600;
+    font-size: 1rem;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.15s ease;
+  }
+
+  .score-pill:hover {
+    border-color: var(--aru-navy-light);
+    background: #eff6ff;
+    color: var(--aru-navy);
+    transform: translateY(-1px);
+  }
+
+  .score-radio-input:checked + .score-pill {
+    background: linear-gradient(135deg, #163056 0%, #244b84 100%);
+    border-color: #163056;
+    color: #ffffff;
+    box-shadow: 0 4px 10px rgba(22, 48, 86, 0.28);
+    transform: scale(1.04);
+  }
+
+  .score-radio-input:focus-visible + .score-pill {
+    outline: 3px solid var(--aru-gold);
+    outline-offset: 2px;
+  }
+
+  /* แถวคำถามที่ยังไม่ได้ตอบตอนกดส่ง */
+  .question-row {
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+  }
+
+  .question-row.unanswered-error {
+    background-color: #fef2f2 !important;
+    border-left: 4px solid #dc2626 !important;
+  }
+
+  /* แถบสรุปคะแนนลอยด้านล่าง */
+  .sticky-score-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 30;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(8px);
+    border-top: 2px solid var(--aru-gold);
+    box-shadow: 0 -6px 20px rgba(16, 37, 66, 0.1);
+  }
+
+  /* ตาราง Admin */
+  .admin-table-wrap {
+    overflow-x: auto;
+    border-radius: 0.75rem;
+    border: 1px solid var(--aru-border);
+  }
+
+  .admin-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+
+  .admin-table th {
+    background: #f1f5f9;
+    color: #1e293b;
+    font-family: 'Prompt', sans-serif;
+    font-weight: 600;
+    padding: 0.7rem 0.65rem;
+    border-bottom: 2px solid #cbd5e1;
+    text-align: center;
+  }
+
+  .admin-table td {
+    padding: 0.65rem 0.65rem;
+    border-bottom: 1px solid #e2e8f0;
+    vertical-align: middle;
+  }
+
+  .admin-table tbody tr:hover {
+    background-color: #f8fafc;
+  }
+
+  .tab-btn {
+    padding: 0.65rem 1.25rem;
+    font-family: 'Prompt', sans-serif;
+    font-weight: 500;
+    border-bottom: 3px solid transparent;
+    color: #64748b;
+    transition: all 0.15s ease;
+    cursor: pointer;
+  }
+
+  .tab-btn:hover {
+    color: var(--aru-navy);
+  }
+
+  .tab-btn.active {
+    color: var(--aru-navy);
+    border-bottom-color: var(--aru-gold);
+    font-weight: 600;
+  }
+
+  /* Dropzone สำหรับอัพโหลดไฟล์ */
+  .upload-dropzone {
+    border: 2px dashed #94a3b8;
+    border-radius: 0.875rem;
+    background: #f8fafc;
+    transition: all 0.2s ease;
+  }
+
+  .upload-dropzone.dragover {
+    border-color: var(--aru-navy);
+    background: #eff6ff;
+  }
+
+  /* โหลดสปินเนอร์ */
+  .loading-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(2px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .fade-in {
+    animation: fadeIn 0.25s ease-out;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+</style>

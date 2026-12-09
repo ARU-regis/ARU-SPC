@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="ระบบการประเมินสมรรถนะทางวิชาชีพครู ด้านการปฏิบัติงานและการปฏิบัติตน มหาวิทยาลัยราชภัฏพระนครศรีอยุธยา (ARU-SPC)" />
+  <title>ระบบการประเมินสมรรถนะทางวิชาชีพครู | มหาวิทยาลัยราชภัฏพระนครศรีอยุธยา</title>
+
+  <!-- ไอคอนแท็บเบราว์เซอร์ (ARU Badge) -->
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23102542'/%3E%3Cstop offset='100%25' stop-color='%2327518f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Crect x='3' y='3' width='58' height='58' rx='11' fill='none' stroke='%23d8aa3b' stroke-width='3'/%3E%3Ctext x='32' y='40' font-family='sans-serif' font-size='22' font-weight='bold' text-anchor='middle' fill='%23f7eed5'%3EARU%3C/text%3E%3C/svg%3E"
+  />
+
+  <style>
+    :root {
+      --aru-navy-dark: #102542;
+      --aru-navy: #1d3f72;
+      --aru-navy-light: #27518f;
+      --aru-gold: #c6972c;
+      --aru-gold-bright: #d8aa3b;
+      --aru-bg: #f3f6fb;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--aru-bg);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, sans-serif;
+    }
+
+    #appFrame {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      border: none;
+      display: block;
+      background-color: var(--aru-bg);
+    }
+
+    /* หน้าจอโหลดระหว่างรอ Google Apps Script ตอบกลับ */
+    #loader {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      padding: 1.5rem;
+      text-align: center;
+      color: #ffffff;
+      background: linear-gradient(135deg, var(--aru-navy-dark) 0%, var(--aru-navy) 60%, var(--aru-navy-light) 100%);
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+
+    #loader.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .badge {
+      width: 64px;
+      height: 64px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, var(--aru-gold-bright) 0%, #b5841c 100%);
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+    }
+
+    .spinner {
+      width: 38px;
+      height: 38px;
+      border: 4px solid rgba(255, 255, 255, 0.22);
+      border-top-color: var(--aru-gold-bright);
+      border-radius: 50%;
+      animation: spin 0.85s linear infinite;
+    }
+
+    .title {
+      font-size: 1.05rem;
+      font-weight: 600;
+      line-height: 1.5;
+      max-width: 480px;
+    }
+
+    .subtitle {
+      font-size: 0.875rem;
+      color: #fde68a;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- หน้าจอโหลดเริ่มต้น -->
+  <div id="loader" aria-live="polite">
+    <div class="badge">ARU</div>
+    <div class="spinner" role="status" aria-label="กำลังโหลดระบบ"></div>
+    <div class="title">ระบบการประเมินสมรรถนะทางวิชาชีพครู ด้านการปฏิบัติงานและการปฏิบัติตน</div>
+    <div class="subtitle">มหาวิทยาลัยราชภัฏพระนครศรีอยุธยา (ARU-SPC) กำลังโหลดข้อมูล...</div>
+  </div>
+
+  <!-- ฝัง Web App แบบเต็มหน้าจอเพื่อซ่อนแถบแจ้งเตือนของ Google Apps Script -->
+  <iframe
+    id="appFrame"
+    title="ระบบการประเมินสมรรถนะทางวิชาชีพครู ARU-SPC"
+    allow="clipboard-read; clipboard-write; fullscreen"
+    allowfullscreen
+  ></iframe>
+
+  <script>
+    (function () {
+      // URL ของ Google Apps Script Web App (Deployment ล่าสุด @5)
+      // หากมีการ Deploy ใหม่ได้ URL ใหม่ ให้แก้ไขเฉพาะบรรทัดด้านล่างนี้
+      var GAS_WEB_APP_URL =
+        'https://script.google.com/macros/s/AKfycbyYE-c5J4O_5pinqjmAgRVe19AfXWdPSx8cWyYO5L8bs94X8mmrw2-uxcFZFLXHmb1v/exec';
+
+      var iframe = document.getElementById('appFrame');
+      var loader = document.getElementById('loader');
+
+      // ส่งต่อ Query String เช่น ?page=admin ไปยัง Apps Script อัตโนมัติ
+      var query = window.location.search || '';
+      iframe.src = GAS_WEB_APP_URL + query;
+
+      function hideLoader() {
+        loader.classList.add('hidden');
+      }
+
+      iframe.addEventListener('load', hideLoader);
+
+      // ป้องกันหน้าโหลดค้างกรณีเบราว์เซอร์ไม่ส่ง event load
+      setTimeout(hideLoader, 8000);
+    })();
+  </script>
+</body>
+</html>

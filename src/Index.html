@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบการประเมินสมรรถนะทางวิชาชีพครู | มหาวิทยาลัยราชภัฏพระนครศรีอยุธยา</title>
+
+  <!-- Google Fonts: Prompt & Sarabun -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- SweetAlert2 -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <!-- SheetJS สำหรับอ่านและส่งออกไฟล์ Excel/CSV -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <?!= include('Styles'); ?>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- ส่วนหัวเว็บไซต์ มหาวิทยาลัยราชภัฏพระนครศรีอยุธยา -->
+  <header class="aru-header text-white shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 py-4 sm:py-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl aru-badge-gold flex items-center justify-center shadow-lg shrink-0 font-heading font-bold text-lg sm:text-xl tracking-tight border-2 border-white/30">
+          ARU
+        </div>
+        <div>
+          <div class="text-xs sm:text-sm text-amber-300 font-heading font-semibold tracking-wide">
+            มหาวิทยาลัยราชภัฏพระนครศรีอยุธยา (ARU-SPC)
+          </div>
+          <h1 class="text-base sm:text-xl font-heading font-bold leading-snug text-white">
+            ระบบการประเมินสมรรถนะทางวิชาชีพครู ด้านการปฏิบัติงานและการปฏิบัติตน
+          </h1>
+          <p class="text-xs text-blue-200 hidden sm:block">
+            ตามมาตรฐานวิชาชีพครู มหาวิทยาลัยราชภัฏพระนครศรีอยุธยา
+          </p>
+        </div>
+      </div>
+
+      <!-- ปุ่มสลับโหมดผู้ประเมิน / ผู้ดูแลระบบ -->
+      <nav class="flex items-center gap-2 self-start md:self-center">
+        <button
+          type="button"
+          id="navBtnEval"
+          onclick="switchMainView('eval')"
+          class="px-4 py-2 rounded-xl text-sm font-heading transition flex items-center gap-1.5 cursor-pointer bg-amber-500 text-slate-950 font-bold shadow"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+          </svg>
+          แบบประเมิน (ผู้ใช้งาน)
+        </button>
+        <button
+          type="button"
+          id="navBtnAdmin"
+          onclick="switchMainView('admin')"
+          class="px-4 py-2 rounded-xl text-sm font-heading transition flex items-center gap-1.5 cursor-pointer bg-white/10 hover:bg-white/20 text-white"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+          ระบบ Admin
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- เนื้อหาหลัก -->
+  <main class="flex-1">
+    <?!= include('EvalView'); ?>
+    <?!= include('AdminView'); ?>
+  </main>
+
+  <!-- ส่วนท้าย -->
+  <footer class="bg-slate-900 text-slate-400 text-xs py-4 text-center border-t border-slate-800">
+    <div class="max-w-7xl mx-auto px-4">
+      ระบบการประเมินสมรรถนะทางวิชาชีพครู ด้านการปฏิบัติงานและการปฏิบัติตน ตามมาตรฐานวิชาชีพครู | มหาวิทยาลัยราชภัฏพระนครศรีอยุธยา (ARU-SPC)
+    </div>
+  </footer>
+
+  <!-- หน้าจอโหลดดิ้งกลาง -->
+  <div id="globalLoading" class="loading-overlay hidden">
+    <div class="bg-white rounded-2xl px-7 py-5 shadow-2xl flex items-center gap-4">
+      <div class="w-8 h-8 border-4 border-blue-900 border-t-amber-500 rounded-full animate-spin"></div>
+      <span id="globalLoadingText" class="font-heading font-semibold text-slate-800 text-sm">กำลังประมวลผล...</span>
+    </div>
+  </div>
+
+  <script>
+    window.INITIAL_PAGE = '<?= initialPage ?>';
+  </script>
+  <?!= include('AppScript'); ?>
+</body>
+</html>

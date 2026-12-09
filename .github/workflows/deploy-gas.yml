@@ -1,0 +1,48 @@
+name: Deploy to Google Apps Script
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Check CLASPRC_JSON secret
+        id: check_secret
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ]; then
+            echo "configured=false" >> $GITHUB_OUTPUT
+            echo "⚠️ ยังไม่ได้ตั้งค่า Secret CLASPRC_JSON ใน GitHub Repository (ข้ามการ Auto-Deploy ขึ้น Apps Script)"
+          else
+            echo "configured=true" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Install clasp
+        if: steps.check_secret.outputs.configured == 'true'
+        run: npm install -g @google/clasp
+
+      - name: Restore clasp credentials
+        if: steps.check_secret.outputs.configured == 'true'
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          echo "$CLASPRC_JSON" > ~/.clasprc.json
+
+      - name: Push and Deploy to Google Apps Script
+        if: steps.check_secret.outputs.configured == 'true'
+        run: |
+          clasp push --force
+          clasp deploy -i AKfycbyYE-c5J4O_5pinqjmAgRVe19AfXWdPSx8cWyYO5L8bs94X8mmrw2-uxcFZFLXHmb1v -d "GitHub Actions: ${{ github.sha }}"

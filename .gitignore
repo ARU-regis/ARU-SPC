@@ -1,0 +1,18 @@
+# Credentials & secrets (ห้ามอัปโหลดขึ้น GitHub เด็ดขาด)
+.clasprc.json
+.env
+.env.*
+
+# Dependencies & logs
+node_modules/
+*.log
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Exported data / sample spreadsheets
+*.xlsx
+*.xls
+*.csv

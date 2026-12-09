@@ -1,0 +1,20 @@
+# อนุญาตให้อัปโหลดเฉพาะไฟล์ของ Google Apps Script ภายในโฟลเดอร์ src/ เท่านั้น
+**/**
+!src/appsscript.json
+!src/รหัส.js
+!src/Database.js
+!src/AdminService.js
+!src/Index.html
+!src/Styles.html
+!src/EvalView.html
+!src/AdminView.html
+!src/AppScript.html
+!appsscript.json
+!รหัส.js
+!Database.js
+!AdminService.js
+!Index.html
+!Styles.html
+!EvalView.html
+!AdminView.html
+!AppScript.html

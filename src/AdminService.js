@@ -1,0 +1,669 @@
+/**
+ * AdminService.js
+ * จัดการระบบผู้ดูแลระบบ (Admin): ยืนยันตัวตน แดชบอร์ดแยกปีการศึกษา/สาขาวิชา
+ * อัพโหลดข้อมูลนักศึกษาทั้งไฟล์ และจัดการผลการประเมิน
+ */
+
+var ADMIN_SESSION_TTL = 14400; // 4 ชั่วโมง
+
+/**
+ * อ่านค่า Config จากชีต Config
+ */
+function getConfigValue_(key, defaultValue) {
+  var ss = ensureSheetsExist();
+  var sheet = ss.getSheetByName(SHEET_NAMES.CONFIG);
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return defaultValue;
+
+  var rows = sheet.getRange(2, 1, lastRow - 1, 2).getDisplayValues();
+  for (var i = 0; i < rows.length; i++) {
+    if (String(rows[i][0]).trim() === key) {
+      return String(rows[i][1]);
+    }
+  }
+  return defaultValue;
+}
+
+/**
+ * บันทึกค่า Config ลงชีต Config
+ */
+function setConfigValue_(key, value) {
+  var ss = ensureSheetsExist();
+  var sheet = ss.getSheetByName(SHEET_NAMES.CONFIG);
+  var lastRow = sheet.getLastRow();
+  var nowStr = formatDateTimeThai_(new Date());
+
+  if (lastRow >= 2) {
+    var rows = sheet.getRange(2, 1, lastRow - 1, 2).getDisplayValues();
+    for (var i = 0; i < rows.length; i++) {
+      if (String(rows[i][0]).trim() === key) {
+        sheet.getRange(i + 2, 2, 1, 2).setValues([[String(value), nowStr]]);
+        return;
+      }
+    }
+  }
+  sheet.appendRow([key, String(value), nowStr]);
+}
+
+/**
+ * ตรวจสอบความถูกต้องของ Admin Session Token
+ */
+function validateAdminToken_(token) {
+  if (!token || typeof token !== 'string') return false;
+  var cache = CacheService.getScriptCache();
+  return cache.get('ADMIN_TOKEN_' + token) === 'VALID';
+}
+
+/**
+ * เข้าสู่ระบบ Admin
+ */
+function verifyAdminLogin(password) {
+  try {
+    if (!password) {
+      return { success: false, message: 'กรุณากรอกรหัสผ่านผู้ดูแลระบบ' };
+    }
+
+    var storedHash = getConfigValue_('admin_password_hash', hashPassword_('admin1234'));
+    var inputHash = hashPassword_(password);
+
+    if (inputHash !== storedHash) {
+      return { success: false, message: 'รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง' };
+    }
+
+    var token = Utilities.getUuid().replace(/-/g, '') + '_' + new Date().getTime();
+    CacheService.getScriptCache().put('ADMIN_TOKEN_' + token, 'VALID', ADMIN_SESSION_TTL);
+
+    return {
+      success: true,
+      token: token,
+      message: 'เข้าสู่ระบบผู้ดูแลระบบสำเร็จ'
+    };
+  } catch (err) {
+    return { success: false, message: 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ: ' + err.message };
+  }
+}
+
+/**
+ * ออกจากระบบ Admin
+ */
+function logoutAdmin(token) {
+  try {
+    if (token) {
+      CacheService.getScriptCache().remove('ADMIN_TOKEN_' + token);
+    }
+    return { success: true };
+  } catch (err) {
+    return { success: false, message: err.message };
+  }
+}
+
+/**
+ * เปลี่ยนรหัสผ่าน Admin
+ */
+function updateAdminPassword(token, currentPassword, newPassword) {
+  try {
+    if (!validateAdminToken_(token)) {
+      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' };
+    }
+    if (!newPassword || String(newPassword).length < 4) {
+      return { success: false, message: 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 4 ตัวอักษร' };
+    }
+
+    var storedHash = getConfigValue_('admin_password_hash', hashPassword_('admin1234'));
+    if (hashPassword_(currentPassword) !== storedHash) {
+      return { success: false, message: 'รหัสผ่านปัจจุบันไม่ถูกต้อง' };
+    }
+
+    setConfigValue_('admin_password_hash', hashPassword_(newPassword));
+    return { success: true, message: 'เปลี่ยนรหัสผ่านผู้ดูแลระบบเรียบร้อยแล้ว' };
+  } catch (err) {
+    return { success: false, message: 'เกิดข้อผิดพลาด: ' + err.message };
+  }
+}
+
+/**
+ * ดึงข้อมูลแดชบอร์ด Admin ทั้งหมด พร้อมตัวกรองแยกตามปีการศึกษาและสาขาวิชา
+ */
+function getAdminDashboardData(token, filters) {
+  try {
+    if (!validateAdminToken_(token)) {
+      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' };
+    }
+
+    filters = filters || {};
+    var filterYear = String(filters.academicYear || '').trim();
+    var filterMajor = String(filters.major || '').trim();
+    var filterEvaluatorType = String(filters.evaluatorType || '').trim();
+    var search = String(filters.search || '').trim().toLowerCase();
+
+    var ss = ensureSheetsExist();
+    var allStudents = readAllStudents_();
+    var allEvals = readAllEvaluations_();
+
+    // รวบรวมรายการปีการศึกษาและสาขาวิชาทั้งหมดที่มีในระบบ
+    var yearSet = {};
+    var majorSet = {};
+    var majorByYear = {};
+
+    allStudents.forEach(function (s) {
+      if (s.academic_year) yearSet[s.academic_year] = true;
+      if (s.major) majorSet[s.major] = true;
+      if (s.academic_year && s.major) {
+        if (!majorByYear[s.academic_year]) majorByYear[s.academic_year] = {};
+        majorByYear[s.academic_year][s.major] = true;
+      }
+    });
+
+    allEvals.forEach(function (e) {
+      if (e.academic_year) yearSet[e.academic_year] = true;
+      if (e.major) majorSet[e.major] = true;
+      if (e.academic_year && e.major) {
+        if (!majorByYear[e.academic_year]) majorByYear[e.academic_year] = {};
+        majorByYear[e.academic_year][e.major] = true;
+      }
+    });
+
+    var academicYears = Object.keys(yearSet).sort(function (a, b) {
+      return String(b).localeCompare(String(a), 'th');
+    });
+
+    var majorsSource = (filterYear && majorByYear[filterYear]) ? majorByYear[filterYear] : majorSet;
+    var majors = Object.keys(majorsSource).sort(function (a, b) {
+      return String(a).localeCompare(String(b), 'th');
+    });
+
+    // กรองนักศึกษา
+    var filteredStudents = allStudents.filter(function (s) {
+      if (filterYear && s.academic_year !== filterYear) return false;
+      if (filterMajor && s.major !== filterMajor) return false;
+      if (search) {
+        var hay = (s.student_id + ' ' + s.national_id + ' ' + s.prefix + ' ' + s.first_name + ' ' + s.last_name + ' ' + s.major + ' ' + s.section + ' ' + s.faculty).toLowerCase();
+        if (hay.indexOf(search) === -1) return false;
+      }
+      return true;
+    });
+
+    // กรองผลการประเมิน (แยกปีการศึกษา, สาขาวิชา และประเภทผู้ประเมิน)
+    var filteredEvals = allEvals.filter(function (e) {
+      if (filterYear && e.academic_year !== filterYear) return false;
+      if (filterMajor && e.major !== filterMajor) return false;
+      if (filterEvaluatorType && e.evaluator_type !== filterEvaluatorType) return false;
+      if (search) {
+        var hay = (
+          e.student_id + ' ' + e.national_id + ' ' + e.student_name + ' ' +
+          e.major + ' ' + e.evaluator_type + ' ' + e.evaluator_name + ' ' + e.school_name + ' ' + e.school_province
+        ).toLowerCase();
+        if (hay.indexOf(search) === -1) return false;
+      }
+      return true;
+    });
+
+    // เรียงผลการประเมินล่าสุดขึ้นก่อน
+    filteredEvals.sort(function (a, b) {
+      return String(b.timestamp).localeCompare(String(a.timestamp));
+    });
+
+    // จับคู่ผลการประเมินเข้ากับนักศึกษาแต่ละคน (key = academic_year + '|' + national_id)
+    var evalsByStudentKey = {};
+    filteredEvals.forEach(function (e) {
+      var key = e.academic_year + '|' + e.national_id;
+      if (!evalsByStudentKey[key]) evalsByStudentKey[key] = [];
+      evalsByStudentKey[key].push(e);
+    });
+
+    var evaluatedStudentCount = 0;
+    var studentSummaries = filteredStudents.map(function (st) {
+      var key = st.academic_year + '|' + st.national_id;
+      var stEvals = evalsByStudentKey[key] || [];
+      var count = stEvals.length;
+      if (count > 0) evaluatedStudentCount++;
+
+      var avg = function (field) {
+        if (count === 0) return null;
+        var sum = 0;
+        for (var i = 0; i < count; i++) sum += Number(stEvals[i][field]) || 0;
+        return Math.round((sum / count) * 100) / 100;
+      };
+
+      var evaluatedByTypes = [];
+      stEvals.forEach(function (ev) {
+        if (ev.evaluator_type && evaluatedByTypes.indexOf(ev.evaluator_type) === -1) {
+          evaluatedByTypes.push(ev.evaluator_type);
+        }
+      });
+
+      return {
+        academic_year: st.academic_year,
+        student_id: st.student_id,
+        national_id: st.national_id,
+        prefix: st.prefix,
+        first_name: st.first_name,
+        last_name: st.last_name,
+        full_name: st.full_name,
+        display_name: (st.prefix ? st.prefix + ' ' : '') + st.full_name,
+        major: st.major,
+        section: st.section,
+        faculty: st.faculty,
+        eval_count: count,
+        evaluated_by_types: evaluatedByTypes,
+        latest_school: count > 0 ? stEvals[0].school_name : '-',
+        latest_timestamp: count > 0 ? stEvals[0].timestamp : '-',
+        sum_1_1: avg('sum_1_1'),
+        sum_1_2: avg('sum_1_2'),
+        sum_1_3: avg('sum_1_3'),
+        sum_part_1: avg('sum_part_1'),
+        sum_2_1: avg('sum_2_1'),
+        sum_2_2: avg('sum_2_2'),
+        sum_2_3: avg('sum_2_3'),
+        sum_2_4: avg('sum_2_4'),
+        sum_2_5: avg('sum_2_5'),
+        sum_part_2: avg('sum_part_2'),
+        total_score: avg('total_score')
+      };
+    });
+
+    // สร้างข้อมูล "รายงานผลการประเมิน" รวมคะแนนทั้ง 3 ส่วน (อาจารย์นิเทศก์วิชาครู, อาจารย์นิเทศก์วิชาเอก, ครูพี่เลี้ยง) เรียงต่อกัน
+    var evalsAllTypesByStudentKey = {};
+    allEvals.forEach(function (e) {
+      if (filterYear && e.academic_year !== filterYear) return;
+      if (filterMajor && e.major !== filterMajor) return;
+      var key = e.academic_year + '|' + e.national_id;
+      if (!evalsAllTypesByStudentKey[key]) evalsAllTypesByStudentKey[key] = {};
+      var tName = e.evaluator_type || '';
+      if (!evalsAllTypesByStudentKey[key][tName]) evalsAllTypesByStudentKey[key][tName] = [];
+      evalsAllTypesByStudentKey[key][tName].push(e);
+    });
+
+    var aggregateTypeBlock = function (list) {
+      if (!list || list.length === 0) return null;
+      var count = list.length;
+      var avgVal = function (field) {
+        var s = 0;
+        for (var i = 0; i < count; i++) s += Number(list[i][field]) || 0;
+        return Math.round((s / count) * 100) / 100;
+      };
+      var names = [];
+      list.forEach(function (item) {
+        var nm = (item.evaluator_prefix + ' ' + item.evaluator_name).trim();
+        if (nm && names.indexOf(nm) === -1) names.push(nm);
+      });
+      return {
+        evaluator_name: names.join(', '),
+        teaching_subject: list[0].teaching_subject || '',
+        major_relation: list[0].major_relation || '',
+        sum_1_1: avgVal('sum_1_1'),
+        sum_1_2: avgVal('sum_1_2'),
+        sum_1_3: avgVal('sum_1_3'),
+        sum_2_1: avgVal('sum_2_1'),
+        sum_2_2: avgVal('sum_2_2'),
+        sum_2_3: avgVal('sum_2_3'),
+        sum_2_4: avgVal('sum_2_4'),
+        sum_2_5: avgVal('sum_2_5')
+      };
+    };
+
+    var reportRows = filteredStudents.map(function (st) {
+      var key = st.academic_year + '|' + st.national_id;
+      var byType = evalsAllTypesByStudentKey[key] || {};
+      var prof = aggregateTypeBlock(byType['อาจารย์นิเทศก์วิชาชีพครู']);
+      var majorSup = aggregateTypeBlock(byType['อาจารย์นิเทศก์วิชาเอก']);
+      var mentor = aggregateTypeBlock(byType['ครูพี่เลี้ยง']);
+
+      // เลือกค่า "ความสัมพันธ์" และ "วิชาที่ปฏิบัติการสอน" (ให้ความสำคัญกับ ครูพี่เลี้ยง -> อ.นิเทศก์วิชาเอก -> อ.นิเทศก์วิชาชีพครู)
+      var rawRelation = (mentor && mentor.major_relation) || (majorSup && majorSup.major_relation) || (prof && prof.major_relation) || '';
+      var subject = (mentor && mentor.teaching_subject) || (majorSup && majorSup.teaching_subject) || (prof && prof.teaching_subject) || '';
+
+      return {
+        academic_year: st.academic_year,
+        student_id: st.student_id,
+        national_id: st.national_id,
+        display_name: (st.prefix ? st.prefix + ' ' : '') + st.full_name,
+        major: st.major,
+        section: st.section,
+        relation_code: mapMajorRelationToCode(rawRelation),
+        relation_text: rawRelation,
+        teaching_subject: subject,
+        prof_evaluator_name: prof ? prof.evaluator_name : '',
+        major_evaluator_name: majorSup ? majorSup.evaluator_name : '',
+        mentor_evaluator_name: mentor ? mentor.evaluator_name : '',
+        prof: prof,
+        major_sup: majorSup,
+        mentor: mentor
+      };
+    });
+
+    // คำนวณค่าเฉลี่ยภาพรวมของผลการประเมินที่กรองได้
+    var evalTotal = filteredEvals.length;
+    var calcOverallAvg = function (field) {
+      if (evalTotal === 0) return 0;
+      var s = 0;
+      for (var i = 0; i < evalTotal; i++) s += Number(filteredEvals[i][field]) || 0;
+      return Math.round((s / evalTotal) * 100) / 100;
+    };
+
+    var summary = {
+      totalStudents: filteredStudents.length,
+      evaluatedStudents: evaluatedStudentCount,
+      pendingStudents: Math.max(0, filteredStudents.length - evaluatedStudentCount),
+      totalEvaluations: evalTotal,
+      avg_1_1: calcOverallAvg('sum_1_1'),
+      avg_1_2: calcOverallAvg('sum_1_2'),
+      avg_1_3: calcOverallAvg('sum_1_3'),
+      avg_part_1: calcOverallAvg('sum_part_1'),
+      avg_2_1: calcOverallAvg('sum_2_1'),
+      avg_2_2: calcOverallAvg('sum_2_2'),
+      avg_2_3: calcOverallAvg('sum_2_3'),
+      avg_2_4: calcOverallAvg('sum_2_4'),
+      avg_2_5: calcOverallAvg('sum_2_5'),
+      avg_part_2: calcOverallAvg('sum_part_2'),
+      avg_total: calcOverallAvg('total_score')
+    };
+
+    return {
+      success: true,
+      filters: {
+        academicYears: academicYears,
+        majors: majors,
+        evaluatorTypes: EVALUATOR_TYPES
+      },
+      summary: summary,
+      evaluations: filteredEvals,
+      reportRows: reportRows,
+      studentSummaries: studentSummaries,
+      spreadsheetInfo: {
+        id: ss.getId(),
+        name: ss.getName(),
+        url: ss.getUrl()
+      }
+    };
+  } catch (err) {
+    return {
+      success: false,
+      message: 'เกิดข้อผิดพลาดในการโหลดข้อมูลแดชบอร์ด: ' + err.message
+    };
+  }
+}
+
+/**
+ * อัพโหลดข้อมูลนักศึกษาแบบยกไฟล์ (Batch Upload)
+ * mode: 'upsert' (เพิ่ม/อัปเดตข้อมูล) หรือ 'replace_year' (ล้างข้อมูลปีการศึกษานั้นแล้วแทนที่)
+ */
+function uploadStudentsBatch(token, records, mode, defaultAcademicYear) {
+  var lock = LockService.getScriptLock();
+  try {
+    if (!validateAdminToken_(token)) {
+      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' };
+    }
+    if (!Array.isArray(records) || records.length === 0) {
+      return { success: false, message: 'ไม่พบข้อมูลนักศึกษาในไฟล์ที่อัพโหลด' };
+    }
+
+    lock.waitLock(20000);
+
+    var ss = ensureSheetsExist();
+    var sheet = ss.getSheetByName(SHEET_NAMES.STUDENTS);
+    var existing = readAllStudents_();
+    var nowStr = formatDateTimeThai_(new Date());
+
+    var cleanedIncoming = [];
+    var skipped = 0;
+    var incomingYears = {};
+
+    for (var i = 0; i < records.length; i++) {
+      var rec = records[i] || {};
+      var nid = normalizeNationalId(rec.national_id);
+      var firstName = String(rec.first_name || '').trim();
+      var lastName = String(rec.last_name || '').trim();
+      if (!firstName && rec.full_name) {
+        var sp = splitFullName(rec.full_name);
+        firstName = sp.first_name;
+        lastName = lastName || sp.last_name;
+      }
+      var year = String(rec.academic_year || defaultAcademicYear || '').trim();
+
+      if (nid.length !== 13 || !firstName) {
+        skipped++;
+        continue;
+      }
+      if (!year) {
+        year = String(new Date().getFullYear() + 543);
+      }
+
+      incomingYears[year] = true;
+      cleanedIncoming.push({
+        academic_year: year,
+        student_id: String(rec.student_id || '').trim(),
+        national_id: nid,
+        prefix: String(rec.prefix || '').trim(),
+        first_name: firstName,
+        last_name: lastName,
+        major: String(rec.major || '').trim() || 'ไม่ระบุสาขาวิชา',
+        section: String(rec.section || '').trim(),
+        faculty: String(rec.faculty || '').trim() || 'คณะครุศาสตร์',
+        updated_at: nowStr
+      });
+    }
+
+    if (cleanedIncoming.length === 0) {
+      return {
+        success: false,
+        message: 'ไม่พบแถวข้อมูลที่ถูกต้อง (ต้องมีเลขบัตรประจำตัวประชาชน 13 หลัก และชื่อนักศึกษา)'
+      };
+    }
+
+    // สร้าง Map รวมข้อมูลเดิมกับข้อมูลใหม่
+    var mergedMap = {};
+    var insertedCount = 0;
+    var updatedCount = 0;
+
+    // 1. โหลดข้อมูลเดิม (ถ้า mode === 'replace_year' จะข้ามปีที่กำลังแทนที่)
+    existing.forEach(function (st) {
+      if (mode === 'replace_year' && incomingYears[st.academic_year]) {
+        return;
+      }
+      var key = st.academic_year + '|' + st.national_id;
+      mergedMap[key] = st;
+    });
+
+    // 2. ผสานข้อมูลใหม่
+    cleanedIncoming.forEach(function (st) {
+      var key = st.academic_year + '|' + st.national_id;
+      if (mergedMap[key]) {
+        updatedCount++;
+      } else {
+        insertedCount++;
+      }
+      mergedMap[key] = st;
+    });
+
+    // 3. แปลงกลับเป็น 2D Array เรียงตาม ปีการศึกษา -> สาขาวิชา -> หมู่เรียน -> รหัสนักศึกษา
+    var finalList = Object.keys(mergedMap).map(function (k) {
+      return mergedMap[k];
+    });
+
+    finalList.sort(function (a, b) {
+      var cmpY = String(b.academic_year).localeCompare(String(a.academic_year), 'th');
+      if (cmpY !== 0) return cmpY;
+      var cmpM = String(a.major).localeCompare(String(b.major), 'th');
+      if (cmpM !== 0) return cmpM;
+      var cmpS = String(a.section || '').localeCompare(String(b.section || ''), 'th');
+      if (cmpS !== 0) return cmpS;
+      return String(a.student_id).localeCompare(String(b.student_id), 'th');
+    });
+
+    var rowsToWrite = finalList.map(function (st) {
+      return [
+        st.academic_year,
+        st.student_id,
+        st.national_id,
+        st.prefix,
+        st.first_name,
+        st.last_name,
+        st.major,
+        st.section || '',
+        st.faculty,
+        st.updated_at
+      ];
+    });
+
+    // ล้างข้อมูลเก่าตั้งแต่แถว 2 เป็นต้นไป แล้วเขียนใหม่ทั้งก้อน (เร็วมากและไม่ค้าง)
+    var lastRow = sheet.getLastRow();
+    if (lastRow >= 2) {
+      sheet.getRange(2, 1, lastRow - 1, STUDENT_HEADERS.length).clearContent();
+    }
+
+    if (rowsToWrite.length > 0) {
+      // บังคับคอลัมน์ ปีการศึกษา, รหัสนักศึกษา, เลขบัตรประชาชน และ หมู่เรียน เป็น Plain Text
+      sheet.getRange(2, 1, rowsToWrite.length, 3).setNumberFormat('@');
+      sheet.getRange(2, 8, rowsToWrite.length, 1).setNumberFormat('@');
+      sheet.getRange(2, 1, rowsToWrite.length, STUDENT_HEADERS.length).setValues(rowsToWrite);
+    }
+
+    return {
+      success: true,
+      message: 'อัพโหลดข้อมูลนักศึกษาสำเร็จ',
+      stats: {
+        processed: cleanedIncoming.length,
+        inserted: insertedCount,
+        updated: updatedCount,
+        skipped: skipped,
+        totalInDatabase: rowsToWrite.length
+      }
+    };
+  } catch (err) {
+    return {
+      success: false,
+      message: 'เกิดข้อผิดพลาดในการอัพโหลดข้อมูล: ' + err.message
+    };
+  } finally {
+    try {
+      lock.releaseLock();
+    } catch (e) {
+      // ignore
+    }
+  }
+}
+
+/**
+ * ลบข้อมูลนักศึกษารายคน
+ */
+function deleteStudentRecord(token, academicYear, nationalId) {
+  var lock = LockService.getScriptLock();
+  try {
+    if (!validateAdminToken_(token)) {
+      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' };
+    }
+    lock.waitLock(15000);
+
+    var cleanId = normalizeNationalId(nationalId);
+    var targetYear = String(academicYear || '').trim();
+    var ss = ensureSheetsExist();
+    var sheet = ss.getSheetByName(SHEET_NAMES.STUDENTS);
+    var lastRow = sheet.getLastRow();
+    if (lastRow < 2) return { success: false, message: 'ไม่พบข้อมูลนักศึกษา' };
+
+    var values = sheet.getRange(2, 1, lastRow - 1, 3).getDisplayValues();
+    for (var i = values.length - 1; i >= 0; i--) {
+      if (String(values[i][0]).trim() === targetYear && normalizeNationalId(values[i][2]) === cleanId) {
+        sheet.deleteRow(i + 2);
+        return { success: true, message: 'ลบข้อมูลนักศึกษาเรียบร้อยแล้ว' };
+      }
+    }
+    return { success: false, message: 'ไม่พบข้อมูลนักศึกษาที่ต้องการลบ' };
+  } catch (err) {
+    return { success: false, message: 'เกิดข้อผิดพลาด: ' + err.message };
+  } finally {
+    try {
+      lock.releaseLock();
+    } catch (e) {
+      // ignore
+    }
+  }
+}
+
+/**
+ * ลบรายการผลการประเมินรายครั้ง (รองรับการลบจากชีตแยกตามประเภทผู้ประเมิน)
+ */
+function deleteEvaluationRecord(token, evalId, preferredSheetName) {
+  var lock = LockService.getScriptLock();
+  try {
+    if (!validateAdminToken_(token)) {
+      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' };
+    }
+    lock.waitLock(15000);
+
+    var ss = ensureSheetsExist();
+    var targetId = String(evalId || '').trim();
+    var candidateNames = [];
+    if (preferredSheetName) candidateNames.push(String(preferredSheetName).trim());
+    EVALUATOR_TYPES.forEach(function (t) {
+      if (candidateNames.indexOf(t) === -1) candidateNames.push(t);
+    });
+    if (candidateNames.indexOf(SHEET_NAMES.LEGACY_EVALUATIONS) === -1) {
+      candidateNames.push(SHEET_NAMES.LEGACY_EVALUATIONS);
+    }
+
+    for (var s = 0; s < candidateNames.length; s++) {
+      var sheet = ss.getSheetByName(candidateNames[s]);
+      if (!sheet) continue;
+      var lastRow = sheet.getLastRow();
+      if (lastRow < 2) continue;
+
+      var ids = sheet.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
+      for (var i = ids.length - 1; i >= 0; i--) {
+        if (String(ids[i][0]).trim() === targetId) {
+          sheet.deleteRow(i + 2);
+          return { success: true, message: 'ลบรายการประเมินจากชีต "' + sheet.getName() + '" เรียบร้อยแล้ว' };
+        }
+      }
+    }
+
+    return { success: false, message: 'ไม่พบรหัสการประเมินที่ต้องการลบ' };
+  } catch (err) {
+    return { success: false, message: 'เกิดข้อผิดพลาด: ' + err.message };
+  } finally {
+    try {
+      lock.releaseLock();
+    } catch (e) {
+      // ignore
+    }
+  }
+}
+
+/**
+ * เชื่อมต่อ Spreadsheet ID อื่น (สำหรับกรณี Standalone Script)
+ */
+function updateSpreadsheetConnection(token, spreadsheetIdOrUrl) {
+  try {
+    if (!validateAdminToken_(token)) {
+      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' };
+    }
+    var raw = String(spreadsheetIdOrUrl || '').trim();
+    if (!raw) {
+      return { success: false, message: 'กรุณาระบุ Spreadsheet ID หรือ URL ของ Google Sheet' };
+    }
+
+    // ดึง ID จาก URL ถ้าผู้ใช้แปะมาทั้ง URL
+    var match = raw.match(/\/d\/([a-zA-Z0-9-_]+)/);
+    var targetId = match ? match[1] : raw;
+
+    var testSs = SpreadsheetApp.openById(targetId);
+    PropertiesService.getScriptProperties().setProperty('SPREADSHEET_ID', testSs.getId());
+    ensureSheetsExist();
+
+    return {
+      success: true,
+      message: 'เชื่อมต่อฐานข้อมูล Google Sheet "' + testSs.getName() + '" เรียบร้อยแล้ว',
+      spreadsheetInfo: {
+        id: testSs.getId(),
+        name: testSs.getName(),
+        url: testSs.getUrl()
+      }
+    };
+  } catch (err) {
+    return {
+      success: false,
+      message: 'ไม่สามารถเปิด Google Sheet ได้ กรุณาตรวจสอบ ID และสิทธิ์การเข้าถึง: ' + err.message
+    };
+  }
+}
