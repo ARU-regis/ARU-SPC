@@ -175,24 +175,33 @@
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
-          <!-- คำนำหน้าชื่อ ผู้ประเมิน -->
-          <div class="md:col-span-4">
+          <!-- คำนำหน้าชื่อ ผู้ประเมิน (Dropdown + อื่นๆ พร้อมช่องกรอก เปลี่ยนตัวเลือกใหม่ได้ทันที) -->
+          <div class="md:col-span-4 space-y-2">
             <label class="aru-label" for="evaluatorPrefix">คำนำหน้าชื่อ ผู้ประเมิน <span class="req-star">*</span></label>
-            <input type="text" id="evaluatorPrefix" list="prefixSuggestions" class="aru-input" placeholder="เช่น นาย, นาง, นางสาว, ผศ.ดร." required />
-            <datalist id="prefixSuggestions">
-              <option value="นาย"></option>
-              <option value="นาง"></option>
-              <option value="นางสาว"></option>
-              <option value="ดร."></option>
-              <option value="ผศ."></option>
-              <option value="ผศ.ดร."></option>
-              <option value="รศ."></option>
-              <option value="รศ.ดร."></option>
-              <option value="ศ."></option>
-              <option value="ศ.ดร."></option>
-              <option value="ว่าที่ร้อยตรี"></option>
-              <option value="ว่าที่ร้อยตรีหญิง"></option>
-            </datalist>
+            <select id="evaluatorPrefix" onchange="onEvaluatorPrefixChange()" class="aru-select" required>
+              <option value="">-- เลือกคำนำหน้าชื่อ --</option>
+              <option value="นาย">นาย</option>
+              <option value="นาง">นาง</option>
+              <option value="นางสาว">นางสาว</option>
+              <option value="ดร.">ดร.</option>
+              <option value="ผศ.">ผศ.</option>
+              <option value="ผศ.ดร.">ผศ.ดร.</option>
+              <option value="รศ.">รศ.</option>
+              <option value="รศ.ดร.">รศ.ดร.</option>
+              <option value="ศ.">ศ.</option>
+              <option value="ศ.ดร.">ศ.ดร.</option>
+              <option value="ว่าที่ร้อยตรี">ว่าที่ร้อยตรี</option>
+              <option value="ว่าที่ร้อยตรีหญิง">ว่าที่ร้อยตรีหญิง</option>
+              <option value="__OTHER__">อื่นๆ (โปรดระบุ)</option>
+            </select>
+            <div id="evaluatorPrefixOtherWrap" class="hidden fade-in">
+              <input
+                type="text"
+                id="evaluatorPrefixOther"
+                class="aru-input text-sm"
+                placeholder="ระบุคำนำหน้าชื่ออื่นๆ เช่น อาจารย์, พ.ต.ท."
+              />
+            </div>
           </div>
 
           <!-- ชื่อ-นามสกุล ผู้ประเมิน -->
@@ -201,14 +210,8 @@
             <input type="text" id="evaluatorName" class="aru-input" placeholder="กรอกชื่อและนามสกุลผู้ประเมิน" required />
           </div>
 
-          <!-- ชื่อหน่วยงาน -->
-          <div class="md:col-span-6">
-            <label class="aru-label" for="organizationName">ชื่อหน่วยงาน <span class="req-star">*</span></label>
-            <input type="text" id="organizationName" class="aru-input" placeholder="ระบุชื่อหน่วยงานต้นสังกัดของผู้ประเมิน" required />
-          </div>
-
           <!-- ชื่อสถานศึกษาที่ผู้รับการประเมินไปปฏิบัติการสอน -->
-          <div class="md:col-span-6">
+          <div class="md:col-span-12">
             <label class="aru-label" for="schoolName">ชื่อสถานศึกษาที่ผู้รับการประเมินไปปฏิบัติการสอน <span class="req-star">*</span></label>
             <input type="text" id="schoolName" class="aru-input" placeholder="ระบุชื่อโรงเรียน / สถานศึกษา" required />
           </div>

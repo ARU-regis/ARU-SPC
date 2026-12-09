@@ -71,7 +71,6 @@ var EVALUATION_HEADERS = [
   'ประเภทผู้ประเมิน',
   'คำนำหน้าชื่อผู้ประเมิน',
   'ชื่อ-นามสกุลผู้ประเมิน',
-  'ชื่อหน่วยงาน',
   'ชื่อสถานศึกษาที่ไปปฏิบัติการสอน',
   'อำเภอที่ตั้งสถานศึกษา',
   'จังหวัดที่ตั้งสถานศึกษา',
@@ -226,6 +225,22 @@ function getSpreadsheet() {
 }
 
 /**
+ * ลบคอลัมน์ "ชื่อหน่วยงาน" ออกจากชีตประเมินเดิมโดยอัตโนมัติ (คงข้อมูลอื่นครบถ้วน)
+ */
+function migrateEvaluationSheetIfNeeded_(sheet) {
+  if (!sheet) return;
+  var lastCol = sheet.getLastColumn();
+  if (lastCol < 12) return;
+  var headers = sheet.getRange(1, 1, 1, Math.min(lastCol, 15)).getDisplayValues()[0];
+  for (var c = 0; c < headers.length; c++) {
+    if (String(headers[c] || '').trim() === 'ชื่อหน่วยงาน') {
+      sheet.deleteColumn(c + 1);
+      break;
+    }
+  }
+}
+
+/**
  * สร้างหรือดึงชีตสำหรับเก็บผลการประเมินตามประเภทผู้ประเมิน
  */
 function ensureEvaluationSheet_(ss, sheetName) {
@@ -236,6 +251,8 @@ function ensureEvaluationSheet_(ss, sheetName) {
     styleHeaderRow_(sheet, EVALUATION_HEADERS.length);
     sheet.setFrozenRows(1);
     sheet.getRange('C:E').setNumberFormat('@');
+  } else {
+    migrateEvaluationSheetIfNeeded_(sheet);
   }
   return sheet;
 }
@@ -452,17 +469,25 @@ function readAllStudents_() {
 }
 
 /**
- * อ่านข้อมูลผลการประเมินจากชีตที่ระบุ (รองรับทั้งรูปแบบใหม่ 56 คอลัมน์ และชีตเก่า 55 คอลัมน์)
+ * อ่านข้อมูลผลการประเมินจากชีตที่ระบุ (รองรับทั้งรูปแบบปัจจุบัน 55 คอลัมน์ ไม่มีคอลัมน์ชื่อหน่วยงาน และชีตเก่า)
  */
 function readEvaluationsFromSheet_(sheet, fallbackType) {
   if (!sheet) return [];
   var lastRow = sheet.getLastRow();
   var lastCol = sheet.getLastColumn();
-  if (lastRow < 2 || lastCol < 55) return [];
+  if (lastRow < 2 || lastCol < 54) return [];
 
-  var headerCol8 = String(sheet.getRange(1, 9).getDisplayValue() || '').trim();
-  var hasTypeCol = (headerCol8 === 'ประเภทผู้ประเมิน') || (lastCol >= EVALUATION_HEADERS.length);
-  var readCols = hasTypeCol ? EVALUATION_HEADERS.length : 55;
+  var headerRow = sheet.getRange(1, 1, 1, Math.min(lastCol, 15)).getDisplayValues()[0].map(function (h) {
+    return String(h || '').trim();
+  });
+  var hasTypeCol = headerRow[8] === 'ประเภทผู้ประเมิน';
+  var hasOrgCol = headerRow.indexOf('ชื่อหน่วยงาน') !== -1;
+
+  var typeOffset = hasTypeCol ? 1 : 0;
+  var orgOffset = hasOrgCol ? 1 : 0;
+  var metaCols = 17 + typeOffset + orgOffset; // ปัจจุบัน: 17 + 1 + 0 = 18 คอลัมน์
+  var readCols = Math.min(lastCol, metaCols + QUESTION_KEYS.length + 12);
+
   var values = sheet.getRange(2, 1, lastRow - 1, readCols).getDisplayValues();
   var sheetName = sheet.getName();
   var list = [];
@@ -471,16 +496,16 @@ function readEvaluationsFromSheet_(sheet, fallbackType) {
     var r = values[i];
     if (!r[0]) continue;
 
-    var offset = hasTypeCol ? 1 : 0;
     var evalType = hasTypeCol ? (String(r[8] || '').trim() || fallbackType) : fallbackType;
+    var schoolStartIdx = 10 + typeOffset + orgOffset; // ปัจจุบัน: 11
 
     var itemScores = {};
-    var scoreStartIdx = 18 + offset; // 19 สำหรับรูปแบบใหม่
+    var scoreStartIdx = metaCols; // ปัจจุบัน: 18
     for (var q = 0; q < QUESTION_KEYS.length; q++) {
       itemScores[QUESTION_KEYS[q]] = Number(r[scoreStartIdx + q]) || 0;
     }
 
-    var idxBase = scoreStartIdx + QUESTION_KEYS.length; // 44 สำหรับรูปแบบใหม่
+    var idxBase = scoreStartIdx + QUESTION_KEYS.length; // ปัจจุบัน: 43
     list.push({
       rowNumber: i + 2,
       sheet_name: sheetName,
@@ -493,16 +518,15 @@ function readEvaluationsFromSheet_(sheet, fallbackType) {
       major: String(r[6] || '').trim(),
       faculty: String(r[7] || '').trim(),
       evaluator_type: evalType,
-      evaluator_prefix: String(r[8 + offset] || '').trim(),
-      evaluator_name: String(r[9 + offset] || '').trim(),
-      organization_name: String(r[10 + offset] || '').trim(),
-      school_name: String(r[11 + offset] || '').trim(),
-      school_district: String(r[12 + offset] || '').trim(),
-      school_province: String(r[13 + offset] || '').trim(),
-      school_affiliation: String(r[14 + offset] || '').trim(),
-      school_size: String(r[15 + offset] || '').trim(),
-      teaching_subject: String(r[16 + offset] || '').trim(),
-      major_relation: String(r[17 + offset] || '').trim(),
+      evaluator_prefix: String(r[8 + typeOffset] || '').trim(),
+      evaluator_name: String(r[9 + typeOffset] || '').trim(),
+      school_name: String(r[schoolStartIdx] || '').trim(),
+      school_district: String(r[schoolStartIdx + 1] || '').trim(),
+      school_province: String(r[schoolStartIdx + 2] || '').trim(),
+      school_affiliation: String(r[schoolStartIdx + 3] || '').trim(),
+      school_size: String(r[schoolStartIdx + 4] || '').trim(),
+      teaching_subject: String(r[schoolStartIdx + 5] || '').trim(),
+      major_relation: String(r[schoolStartIdx + 6] || '').trim(),
       scores: itemScores,
       sum_1_1: Number(r[idxBase]) || 0,
       sum_1_2: Number(r[idxBase + 1]) || 0,
@@ -692,7 +716,6 @@ function submitEvaluation(payload) {
     var requiredFields = [
       { key: 'evaluator_prefix', label: 'คำนำหน้าชื่อ ผู้ประเมิน' },
       { key: 'evaluator_name', label: 'ชื่อ-นามสกุล ผู้ประเมิน' },
-      { key: 'organization_name', label: 'ชื่อหน่วยงาน' },
       { key: 'school_name', label: 'ชื่อสถานศึกษาที่ผู้รับการประเมินไปปฏิบัติการสอน' },
       { key: 'school_district', label: 'อำเภอที่ตั้งของสถานศึกษา' },
       { key: 'school_province', label: 'จังหวัดที่ตั้งของสถานศึกษา' },
@@ -768,7 +791,6 @@ function submitEvaluation(payload) {
       targetSheetName,
       String(payload.evaluator_prefix).trim(),
       String(payload.evaluator_name).trim(),
-      String(payload.organization_name).trim(),
       String(payload.school_name).trim(),
       String(payload.school_district).trim(),
       String(payload.school_province).trim(),

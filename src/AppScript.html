@@ -561,6 +561,33 @@
     updateAlreadyEvaluatedState(Boolean(showAlreadyEvalPopup));
   }
 
+  function onEvaluatorPrefixChange() {
+    const sel = document.getElementById('evaluatorPrefix');
+    const wrap = document.getElementById('evaluatorPrefixOtherWrap');
+    const otherInput = document.getElementById('evaluatorPrefixOther');
+    if (!sel || !wrap || !otherInput) return;
+
+    if (sel.value === '__OTHER__') {
+      wrap.classList.remove('hidden');
+      otherInput.required = true;
+      otherInput.focus();
+    } else {
+      wrap.classList.add('hidden');
+      otherInput.required = false;
+      otherInput.value = '';
+    }
+  }
+
+  function getSelectedEvaluatorPrefix() {
+    const sel = document.getElementById('evaluatorPrefix');
+    const otherInput = document.getElementById('evaluatorPrefixOther');
+    if (!sel) return '';
+    if (sel.value === '__OTHER__') {
+      return String(otherInput ? otherInput.value : '').trim();
+    }
+    return String(sel.value || '').trim();
+  }
+
   async function handleSubmitEvaluation(event) {
     event.preventDefault();
 
@@ -580,11 +607,29 @@
       return;
     }
 
-    // 1. ตรวจสอบข้อมูลผู้ประเมินและสถานศึกษา
+    // 1. ตรวจสอบคำนำหน้าชื่อผู้ประเมิน (รองรับตัวเลือก "อื่นๆ")
+    const prefixSel = document.getElementById('evaluatorPrefix');
+    const prefixOther = document.getElementById('evaluatorPrefixOther');
+    if (!prefixSel || !String(prefixSel.value || '').trim()) {
+      if (prefixSel) {
+        prefixSel.focus();
+        prefixSel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      Swal.fire({ icon: 'warning', title: 'กรอกข้อมูลไม่ครบถ้วน', text: 'กรุณาเลือก "คำนำหน้าชื่อ ผู้ประเมิน"' });
+      return;
+    }
+    if (prefixSel.value === '__OTHER__' && !String(prefixOther ? prefixOther.value : '').trim()) {
+      if (prefixOther) {
+        prefixOther.focus();
+        prefixOther.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      Swal.fire({ icon: 'warning', title: 'กรอกข้อมูลไม่ครบถ้วน', text: 'กรุณาระบุคำนำหน้าชื่ออื่นๆ ของผู้ประเมิน' });
+      return;
+    }
+
+    // ตรวจสอบข้อมูลผู้ประเมินและสถานศึกษา
     const fieldsToCheck = [
-      { id: 'evaluatorPrefix', label: 'คำนำหน้าชื่อ ผู้ประเมิน' },
       { id: 'evaluatorName', label: 'ชื่อ-นามสกุล ผู้ประเมิน' },
-      { id: 'organizationName', label: 'ชื่อหน่วยงาน' },
       { id: 'schoolName', label: 'ชื่อสถานศึกษาที่ผู้รับการประเมินไปปฏิบัติการสอน' },
       { id: 'schoolDistrict', label: 'อำเภอที่ตั้งของสถานศึกษา' },
       { id: 'schoolProvince', label: 'จังหวัดที่ตั้งของสถานศึกษา' },
@@ -686,9 +731,8 @@
       academic_year: AppState.selectedStudent.academic_year,
       national_id: AppState.selectedStudent.national_id,
       evaluator_type: evaluatorType,
-      evaluator_prefix: document.getElementById('evaluatorPrefix').value.trim(),
+      evaluator_prefix: getSelectedEvaluatorPrefix(),
       evaluator_name: document.getElementById('evaluatorName').value.trim(),
-      organization_name: document.getElementById('organizationName').value.trim(),
       school_name: document.getElementById('schoolName').value.trim(),
       school_district: document.getElementById('schoolDistrict').value.trim(),
       school_province: document.getElementById('schoolProvince').value.trim(),
@@ -764,6 +808,7 @@
 
   function resetForNextStudent() {
     document.getElementById('evaluationForm').reset();
+    onEvaluatorPrefixChange();
     document.getElementById('evaluationForm').classList.remove('hidden');
     document.getElementById('alreadyEvaluatedBanner').classList.add('hidden');
     document.querySelectorAll('.unanswered-error').forEach(el => el.classList.remove('unanswered-error'));
@@ -1116,7 +1161,6 @@
           <div class="font-heading font-bold text-red-950 border-b border-amber-200 pb-1.5 mb-2">ข้อมูลผู้ประเมินและสถานศึกษา</div>
           <div><span class="text-stone-600">ประเภทผู้ประเมิน:</span> ${getEvaluatorTypeBadgeHtml(e.evaluator_type)}</div>
           <div><span class="text-stone-600">ผู้ประเมิน:</span> <strong>${escapeHtml((e.evaluator_prefix + ' ' + e.evaluator_name).trim())}</strong></div>
-          <div><span class="text-stone-600">หน่วยงาน:</span> ${escapeHtml(e.organization_name)}</div>
           <div><span class="text-stone-600">สถานศึกษา:</span> ${escapeHtml(e.school_name)} (อ.${escapeHtml(e.school_district)} จ.${escapeHtml(e.school_province)})</div>
           <div><span class="text-stone-600">สังกัด:</span> ${escapeHtml(e.school_affiliation)}</div>
           <div><span class="text-stone-600">ขนาดสถานศึกษา:</span> ${escapeHtml(e.school_size)} | <span class="text-stone-600">วิชาที่สอน:</span> ${escapeHtml(e.teaching_subject)}</div>
@@ -1449,7 +1493,6 @@
         'ประเภทผู้ประเมิน': e.evaluator_type || '',
         'คำนำหน้าผู้ประเมิน': e.evaluator_prefix,
         'ชื่อ-นามสกุลผู้ประเมิน': e.evaluator_name,
-        'หน่วยงาน': e.organization_name,
         'สถานศึกษาที่ปฏิบัติการสอน': e.school_name,
         'อำเภอ': e.school_district,
         'จังหวัด': e.school_province,
