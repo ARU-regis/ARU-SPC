@@ -550,7 +550,7 @@
     const prevText = document.getElementById('prevEvalText');
     if (student.previous_eval_count > 0) {
       const names = (student.previous_evals || [])
-        .map(p => `${p.evaluator_type ? '[' + p.evaluator_type + '] ' : ''}${p.evaluator_name} (${p.total_score} คะแนน)`)
+        .map(p => `${p.evaluator_type ? '[' + p.evaluator_type + '] ' : ''}${p.evaluator_name}`)
         .join(', ');
       prevText.textContent = `ประวัติการประเมินในปีการศึกษา ${student.academic_year} (รวมทุกประเภท ${student.previous_eval_count} ครั้ง): ${names}`;
       prevNotice.classList.remove('hidden');
