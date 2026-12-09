@@ -1,14 +1,14 @@
 <section id="viewAdmin" class="hidden max-w-7xl mx-auto px-4 py-6 pb-16 fade-in">
   <!-- หน้าเข้าสู่ระบบ Admin -->
-  <div id="adminLoginCard" class="max-w-md mx-auto mt-8 aru-card p-8">
+  <div id="adminLoginCard" class="max-w-md mx-auto mt-8 aru-card p-8 border-t-4 border-t-red-800">
     <div class="text-center mb-6">
-      <div class="w-14 h-14 mx-auto rounded-2xl bg-blue-900 text-amber-400 flex items-center justify-center shadow-md mb-3">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-red-800 text-yellow-300 flex items-center justify-center shadow-md mb-3 border-2 border-yellow-400">
         <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
         </svg>
       </div>
-      <h2 class="text-2xl font-bold text-slate-900">เข้าสู่ระบบผู้ดูแลระบบ (Admin)</h2>
-      <p class="text-sm text-slate-500 mt-1">จัดการรายชื่อนักศึกษาและดูรายงานคะแนนแยกตามปีการศึกษาและสาขาวิชา</p>
+      <h2 class="text-2xl font-bold text-stone-900">เข้าสู่ระบบผู้ดูแลระบบ (Admin)</h2>
+      <p class="text-sm text-stone-600 mt-1">จัดการรายชื่อนักศึกษาและดูรายงานคะแนนแยกตามปีการศึกษาและสาขาวิชา</p>
     </div>
 
     <form onsubmit="handleAdminLogin(event)" class="space-y-4">
@@ -25,34 +25,34 @@
       </div>
       <button
         type="submit"
-        class="w-full py-3 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-heading font-semibold shadow-md transition cursor-pointer"
+        class="w-full py-3 rounded-xl aru-btn-crimson font-heading font-semibold shadow-md border-b-2 border-yellow-400 transition cursor-pointer"
       >
         เข้าสู่ระบบ
       </button>
     </form>
-    <p class="text-xs text-slate-400 text-center mt-4">
-      รหัสผ่านเริ่มต้นสำหรับติดตั้งครั้งแรก: <code class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">admin1234</code> (สามารถเปลี่ยนได้ในแท็บตั้งค่า)
+    <p class="text-xs text-stone-500 text-center mt-4">
+      รหัสผ่านเริ่มต้นสำหรับติดตั้งครั้งแรก: <code class="px-1.5 py-0.5 rounded bg-amber-100 text-red-900 font-semibold">admin1234</code> (สามารถเปลี่ยนได้ในแท็บตั้งค่า)
     </p>
   </div>
 
   <!-- แดชบอร์ด Admin หลัก (แสดงหลัง Login สำเร็จ) -->
   <div id="adminDashboardPanel" class="hidden space-y-6 fade-in">
     <!-- แถบหัวข้อและปุ่มดำเนินการหลัก -->
-    <div class="aru-card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div class="aru-card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-l-4 border-l-red-800">
       <div>
-        <h2 class="text-xl font-bold text-slate-900 flex items-center gap-2">
-          <span class="w-2.5 h-7 rounded-full bg-amber-500 inline-block"></span>
+        <h2 class="text-xl font-bold text-stone-900 flex items-center gap-2">
+          <span class="w-2.5 h-7 rounded-full bg-yellow-400 border border-red-800/30 inline-block"></span>
           ระบบบริหารจัดการและรายงานผลคะแนนสมรรถนะวิชาชีพครู (Admin)
         </h2>
-        <p class="text-xs text-slate-500 mt-1">
-          ฐานข้อมูล Google Sheets: <a id="adminSheetLink" href="#" target="_blank" class="text-blue-700 hover:underline font-medium">กำลังเชื่อมต่อ...</a>
+        <p class="text-xs text-stone-600 mt-1">
+          ฐานข้อมูล Google Sheets: <a id="adminSheetLink" href="#" target="_blank" class="text-red-800 hover:underline font-semibold">กำลังเชื่อมต่อ...</a>
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <button
           type="button"
           onclick="loadAdminDashboard()"
-          class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium flex items-center gap-1.5 cursor-pointer"
+          class="px-4 py-2 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-red-950 text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
         >
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
@@ -62,7 +62,7 @@
         <button
           type="button"
           onclick="handleAdminLogout()"
-          class="px-4 py-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-sm font-semibold cursor-pointer"
+          class="px-4 py-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-800 border border-red-300 text-sm font-semibold cursor-pointer"
         >
           ออกจากระบบ
         </button>
@@ -73,19 +73,19 @@
     <div class="aru-card p-5">
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 items-end">
         <div class="lg:col-span-2">
-          <label class="aru-label text-xs uppercase tracking-wide text-slate-500" for="filterAcademicYear">แยกตามปีการศึกษา</label>
-          <select id="filterAcademicYear" onchange="onAdminFilterChange()" class="aru-select font-semibold text-blue-950">
+          <label class="aru-label text-xs uppercase tracking-wide text-stone-600" for="filterAcademicYear">แยกตามปีการศึกษา</label>
+          <select id="filterAcademicYear" onchange="onAdminFilterChange()" class="aru-select font-semibold text-red-950">
             <option value="">ทุกปีการศึกษา</option>
           </select>
         </div>
         <div class="lg:col-span-3">
-          <label class="aru-label text-xs uppercase tracking-wide text-slate-500" for="filterMajor">แยกตามสาขาวิชา</label>
-          <select id="filterMajor" onchange="onAdminFilterChange()" class="aru-select font-semibold text-blue-950">
+          <label class="aru-label text-xs uppercase tracking-wide text-stone-600" for="filterMajor">แยกตามสาขาวิชา</label>
+          <select id="filterMajor" onchange="onAdminFilterChange()" class="aru-select font-semibold text-red-950">
             <option value="">ทุกสาขาวิชา</option>
           </select>
         </div>
         <div class="lg:col-span-3">
-          <label class="aru-label text-xs uppercase tracking-wide text-slate-500" for="filterEvaluatorType">แยกตามประเภทผู้ประเมิน (ชีต)</label>
+          <label class="aru-label text-xs uppercase tracking-wide text-stone-600" for="filterEvaluatorType">แยกตามประเภทผู้ประเมิน (ชีต)</label>
           <select id="filterEvaluatorType" onchange="onAdminFilterChange()" class="aru-select font-semibold text-amber-900">
             <option value="">ทุกประเภทผู้ประเมิน</option>
             <option value="อาจารย์นิเทศก์วิชาชีพครู">อาจารย์นิเทศก์วิชาชีพครู</option>
@@ -94,7 +94,7 @@
           </select>
         </div>
         <div class="lg:col-span-3">
-          <label class="aru-label text-xs uppercase tracking-wide text-slate-500" for="filterSearch">ค้นหาเพิ่มเติม</label>
+          <label class="aru-label text-xs uppercase tracking-wide text-stone-600" for="filterSearch">ค้นหาเพิ่มเติม</label>
           <input
             type="text"
             id="filterSearch"
@@ -107,7 +107,7 @@
           <button
             type="button"
             onclick="loadAdminDashboard()"
-            class="w-full py-2.5 rounded-lg bg-blue-900 hover:bg-blue-800 text-white font-heading font-medium text-sm cursor-pointer"
+            class="w-full py-2.5 rounded-lg aru-btn-crimson font-heading font-semibold text-sm cursor-pointer"
           >
             กรอง
           </button>
@@ -117,83 +117,83 @@
 
     <!-- การ์ดสรุปสถิติ -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="aru-card p-5 border-t-4 border-t-blue-900">
-        <div class="text-xs font-semibold text-slate-500">นักศึกษาทั้งหมด (ตามตัวกรอง)</div>
-        <div id="kpiTotalStudents" class="text-3xl font-heading font-bold text-slate-900 mt-1">0</div>
-        <div class="text-xs text-slate-500 mt-1">คน</div>
+      <div class="aru-card p-5 border-t-4 border-t-red-800">
+        <div class="text-xs font-semibold text-stone-600">นักศึกษาทั้งหมด (ตามตัวกรอง)</div>
+        <div id="kpiTotalStudents" class="text-3xl font-heading font-bold text-stone-900 mt-1">0</div>
+        <div class="text-xs text-stone-500 mt-1">คน</div>
       </div>
       <div class="aru-card p-5 border-t-4 border-t-emerald-600">
-        <div class="text-xs font-semibold text-slate-500">ประเมินแล้ว / ยังไม่ประเมิน</div>
+        <div class="text-xs font-semibold text-stone-600">ประเมินแล้ว / ยังไม่ประเมิน</div>
         <div class="mt-1 flex items-baseline gap-2">
           <span id="kpiEvaluatedStudents" class="text-3xl font-heading font-bold text-emerald-700">0</span>
-          <span class="text-slate-400">/</span>
-          <span id="kpiPendingStudents" class="text-xl font-heading font-bold text-amber-600">0</span>
+          <span class="text-stone-400">/</span>
+          <span id="kpiPendingStudents" class="text-xl font-heading font-bold text-amber-700">0</span>
         </div>
-        <div id="kpiTotalEvalsText" class="text-xs text-slate-500 mt-1">รวมทั้งหมด 0 รายการประเมิน</div>
+        <div id="kpiTotalEvalsText" class="text-xs text-stone-500 mt-1">รวมทั้งหมด 0 รายการประเมิน</div>
       </div>
-      <div class="aru-card p-5 border-t-4 border-t-indigo-600">
-        <div class="text-xs font-semibold text-slate-500">ค่าเฉลี่ย ด้านที่ 1 / ด้านที่ 2</div>
+      <div class="aru-card p-5 border-t-4 border-t-red-600">
+        <div class="text-xs font-semibold text-stone-600">ค่าเฉลี่ย ด้านที่ 1 / ด้านที่ 2</div>
         <div class="mt-1 flex items-baseline gap-2">
-          <span id="kpiAvgPart1" class="text-2xl font-heading font-bold text-blue-900">0.00</span>
-          <span class="text-xs text-slate-400">/60</span>
-          <span class="text-slate-300">|</span>
-          <span id="kpiAvgPart2" class="text-2xl font-heading font-bold text-emerald-700">0.00</span>
-          <span class="text-xs text-slate-400">/40</span>
+          <span id="kpiAvgPart1" class="text-2xl font-heading font-bold text-red-800">0.00</span>
+          <span class="text-xs text-stone-500">/60</span>
+          <span class="text-stone-300">|</span>
+          <span id="kpiAvgPart2" class="text-2xl font-heading font-bold text-amber-700">0.00</span>
+          <span class="text-xs text-stone-500">/40</span>
         </div>
-        <div class="text-xs text-slate-500 mt-1">ปฏิบัติงาน (60) | ปฏิบัติตน (40)</div>
+        <div class="text-xs text-stone-500 mt-1">ปฏิบัติงาน (60) | ปฏิบัติตน (40)</div>
       </div>
-      <div class="aru-card p-5 border-t-4 border-t-amber-500">
-        <div class="text-xs font-semibold text-slate-500">คะแนนเฉลี่ยรวมทั้งหมด</div>
+      <div class="aru-card p-5 border-t-4 border-t-yellow-400">
+        <div class="text-xs font-semibold text-stone-600">คะแนนเฉลี่ยรวมทั้งหมด</div>
         <div class="mt-1 flex items-baseline gap-1.5">
-          <span id="kpiAvgTotal" class="text-3xl font-heading font-bold text-amber-600">0.00</span>
-          <span class="text-sm text-slate-400 font-semibold">/ 100</span>
+          <span id="kpiAvgTotal" class="text-3xl font-heading font-bold text-red-900">0.00</span>
+          <span class="text-sm text-stone-500 font-semibold">/ 100</span>
         </div>
-        <div class="text-xs text-slate-500 mt-1">เฉลี่ยจากรายการประเมินที่กรอง</div>
+        <div class="text-xs text-stone-500 mt-1">เฉลี่ยจากรายการประเมินที่กรอง</div>
       </div>
     </div>
 
     <!-- แถบคะแนนเฉลี่ยแยกแต่ละหัวข้อย่อย 1.1 - 2.5 -->
     <div class="aru-card p-4">
-      <div class="text-xs font-heading font-semibold text-slate-600 mb-3">ค่าเฉลี่ยคะแนนรายหัวข้อย่อย (ตามตัวกรองปัจจุบัน)</div>
+      <div class="text-xs font-heading font-semibold text-stone-700 mb-3">ค่าเฉลี่ยคะแนนรายหัวข้อย่อย (ตามตัวกรองปัจจุบัน)</div>
       <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 text-center">
-        <div class="p-2.5 rounded-xl bg-blue-50/70 border border-blue-100">
-          <div class="text-[11px] font-semibold text-blue-900">1.1 (5 ข้อ)</div>
-          <div class="font-heading font-bold text-lg text-blue-950"><span id="avgSub1_1">0</span><span class="text-xs text-slate-400">/20</span></div>
+        <div class="p-2.5 rounded-xl bg-red-50/80 border border-red-200">
+          <div class="text-[11px] font-semibold text-red-900">1.1 (5 ข้อ)</div>
+          <div class="font-heading font-bold text-lg text-red-950"><span id="avgSub1_1">0</span><span class="text-xs text-stone-500">/20</span></div>
         </div>
-        <div class="p-2.5 rounded-xl bg-blue-50/70 border border-blue-100">
-          <div class="text-[11px] font-semibold text-blue-900">1.2 (6 ข้อ)</div>
-          <div class="font-heading font-bold text-lg text-blue-950"><span id="avgSub1_2">0</span><span class="text-xs text-slate-400">/24</span></div>
+        <div class="p-2.5 rounded-xl bg-red-50/80 border border-red-200">
+          <div class="text-[11px] font-semibold text-red-900">1.2 (6 ข้อ)</div>
+          <div class="font-heading font-bold text-lg text-red-950"><span id="avgSub1_2">0</span><span class="text-xs text-stone-500">/24</span></div>
         </div>
-        <div class="p-2.5 rounded-xl bg-blue-50/70 border border-blue-100">
-          <div class="text-[11px] font-semibold text-blue-900">1.3 (4 ข้อ)</div>
-          <div class="font-heading font-bold text-lg text-blue-950"><span id="avgSub1_3">0</span><span class="text-xs text-slate-400">/16</span></div>
+        <div class="p-2.5 rounded-xl bg-red-50/80 border border-red-200">
+          <div class="text-[11px] font-semibold text-red-900">1.3 (4 ข้อ)</div>
+          <div class="font-heading font-bold text-lg text-red-950"><span id="avgSub1_3">0</span><span class="text-xs text-stone-500">/16</span></div>
         </div>
-        <div class="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-100">
-          <div class="text-[11px] font-semibold text-emerald-900">2.1 (2 ข้อ)</div>
-          <div class="font-heading font-bold text-lg text-emerald-950"><span id="avgSub2_1">0</span><span class="text-xs text-slate-400">/8</span></div>
+        <div class="p-2.5 rounded-xl bg-amber-50/90 border border-amber-200">
+          <div class="text-[11px] font-semibold text-amber-900">2.1 (2 ข้อ)</div>
+          <div class="font-heading font-bold text-lg text-amber-950"><span id="avgSub2_1">0</span><span class="text-xs text-stone-500">/8</span></div>
         </div>
-        <div class="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-100">
-          <div class="text-[11px] font-semibold text-emerald-900">2.2 (2 ข้อ)</div>
-          <div class="font-heading font-bold text-lg text-emerald-950"><span id="avgSub2_2">0</span><span class="text-xs text-slate-400">/8</span></div>
+        <div class="p-2.5 rounded-xl bg-amber-50/90 border border-amber-200">
+          <div class="text-[11px] font-semibold text-amber-900">2.2 (2 ข้อ)</div>
+          <div class="font-heading font-bold text-lg text-amber-950"><span id="avgSub2_2">0</span><span class="text-xs text-stone-500">/8</span></div>
         </div>
-        <div class="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-100">
-          <div class="text-[11px] font-semibold text-emerald-900">2.3 (2 ข้อ)</div>
-          <div class="font-heading font-bold text-lg text-emerald-950"><span id="avgSub2_3">0</span><span class="text-xs text-slate-400">/8</span></div>
+        <div class="p-2.5 rounded-xl bg-amber-50/90 border border-amber-200">
+          <div class="text-[11px] font-semibold text-amber-900">2.3 (2 ข้อ)</div>
+          <div class="font-heading font-bold text-lg text-amber-950"><span id="avgSub2_3">0</span><span class="text-xs text-stone-500">/8</span></div>
         </div>
-        <div class="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-100">
-          <div class="text-[11px] font-semibold text-emerald-900">2.4 (2 ข้อ)</div>
-          <div class="font-heading font-bold text-lg text-emerald-950"><span id="avgSub2_4">0</span><span class="text-xs text-slate-400">/8</span></div>
+        <div class="p-2.5 rounded-xl bg-amber-50/90 border border-amber-200">
+          <div class="text-[11px] font-semibold text-amber-900">2.4 (2 ข้อ)</div>
+          <div class="font-heading font-bold text-lg text-amber-950"><span id="avgSub2_4">0</span><span class="text-xs text-stone-500">/8</span></div>
         </div>
-        <div class="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-100">
-          <div class="text-[11px] font-semibold text-emerald-900">2.5 (2 ข้อ)</div>
-          <div class="font-heading font-bold text-lg text-emerald-950"><span id="avgSub2_5">0</span><span class="text-xs text-slate-400">/8</span></div>
+        <div class="p-2.5 rounded-xl bg-amber-50/90 border border-amber-200">
+          <div class="text-[11px] font-semibold text-amber-900">2.5 (2 ข้อ)</div>
+          <div class="font-heading font-bold text-lg text-amber-950"><span id="avgSub2_5">0</span><span class="text-xs text-stone-500">/8</span></div>
         </div>
       </div>
     </div>
 
     <!-- แท็บเนื้อหาหลักของ Admin -->
     <div class="aru-card overflow-hidden">
-      <div class="flex flex-wrap border-b border-slate-200 bg-slate-50/80 px-2">
+      <div class="flex flex-wrap border-b border-amber-200 bg-amber-50/50 px-2">
         <button type="button" id="tabBtnEvals" onclick="switchAdminTab('evals')" class="tab-btn active">
           ผลการประเมินรายครั้ง
         </button>
@@ -241,22 +241,22 @@
                 <th class="text-left">สาขาวิชา</th>
                 <th class="text-left">ประเภทผู้ประเมิน</th>
                 <th class="text-left">ผู้ประเมิน / สถานศึกษา</th>
-                <th class="bg-blue-50 text-blue-900">1.1<br><span class="text-[10px] font-normal">(20)</span></th>
-                <th class="bg-blue-50 text-blue-900">1.2<br><span class="text-[10px] font-normal">(24)</span></th>
-                <th class="bg-blue-50 text-blue-900">1.3<br><span class="text-[10px] font-normal">(16)</span></th>
-                <th class="bg-blue-100 text-blue-950">รวมด้าน 1<br><span class="text-[10px] font-normal">(60)</span></th>
-                <th class="bg-emerald-50 text-emerald-900">2.1<br><span class="text-[10px] font-normal">(8)</span></th>
-                <th class="bg-emerald-50 text-emerald-900">2.2<br><span class="text-[10px] font-normal">(8)</span></th>
-                <th class="bg-emerald-50 text-emerald-900">2.3<br><span class="text-[10px] font-normal">(8)</span></th>
-                <th class="bg-emerald-50 text-emerald-900">2.4<br><span class="text-[10px] font-normal">(8)</span></th>
-                <th class="bg-emerald-50 text-emerald-900">2.5<br><span class="text-[10px] font-normal">(8)</span></th>
-                <th class="bg-emerald-100 text-emerald-950">รวมด้าน 2<br><span class="text-[10px] font-normal">(40)</span></th>
-                <th class="bg-amber-100 text-amber-950">รวมทั้งหมด<br><span class="text-[10px] font-normal">(100)</span></th>
+                <th class="!bg-red-50 !text-red-900">1.1<br><span class="text-[10px] font-normal">(20)</span></th>
+                <th class="!bg-red-50 !text-red-900">1.2<br><span class="text-[10px] font-normal">(24)</span></th>
+                <th class="!bg-red-50 !text-red-900">1.3<br><span class="text-[10px] font-normal">(16)</span></th>
+                <th class="!bg-red-100 !text-red-950">รวมด้าน 1<br><span class="text-[10px] font-normal">(60)</span></th>
+                <th class="!bg-amber-50 !text-amber-900">2.1<br><span class="text-[10px] font-normal">(8)</span></th>
+                <th class="!bg-amber-50 !text-amber-900">2.2<br><span class="text-[10px] font-normal">(8)</span></th>
+                <th class="!bg-amber-50 !text-amber-900">2.3<br><span class="text-[10px] font-normal">(8)</span></th>
+                <th class="!bg-amber-50 !text-amber-900">2.4<br><span class="text-[10px] font-normal">(8)</span></th>
+                <th class="!bg-amber-50 !text-amber-900">2.5<br><span class="text-[10px] font-normal">(8)</span></th>
+                <th class="!bg-amber-100 !text-amber-950">รวมด้าน 2<br><span class="text-[10px] font-normal">(40)</span></th>
+                <th class="!bg-yellow-200 !text-red-950">รวมทั้งหมด<br><span class="text-[10px] font-normal">(100)</span></th>
                 <th>จัดการ</th>
               </tr>
             </thead>
             <tbody id="evalsTableBody">
-              <tr><td colspan="19" class="text-center py-8 text-slate-400">ยังไม่มีข้อมูลผลการประเมิน</td></tr>
+              <tr><td colspan="19" class="text-center py-8 text-stone-500">ยังไม่มีข้อมูลผลการประเมิน</td></tr>
             </tbody>
           </table>
         </div>
@@ -266,8 +266,8 @@
       <div id="adminTabReport" class="hidden p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 class="font-heading font-bold text-slate-900">รายงานผลการประเมิน (รวมคะแนน 3 ส่วนเรียงต่อกัน)</h3>
-            <p class="text-xs text-slate-500">แสดงข้อมูลนักศึกษา รายชื่อผู้ประเมินทั้ง 3 ประเภท และคะแนนรายหัวข้อย่อยของ อาจารย์นิเทศก์วิชาครู / อาจารย์นิเทศก์วิชาเอก / ครูพี่เลี้ยง เรียงต่อกันตามแบบฟอร์มรายงาน</p>
+            <h3 class="font-heading font-bold text-stone-900">รายงานผลการประเมิน (รวมคะแนน 3 ส่วนเรียงต่อกัน)</h3>
+            <p class="text-xs text-stone-600">แสดงข้อมูลนักศึกษา รายชื่อผู้ประเมินทั้ง 3 ประเภท และคะแนนรายหัวข้อย่อยของ อาจารย์นิเทศก์วิชาครู / อาจารย์นิเทศก์วิชาเอก / ครูพี่เลี้ยง เรียงต่อกันตามแบบฟอร์มรายงาน</p>
           </div>
           <button
             type="button"
@@ -285,61 +285,61 @@
           <table class="admin-table border-collapse">
             <thead>
               <tr>
-                <th rowspan="2" class="border-r border-slate-300">ลำดับ</th>
-                <th rowspan="2" class="text-left border-r border-slate-300">เลขบัตรประชาชน</th>
-                <th rowspan="2" class="text-left border-r border-slate-300">ชื่อ-นามสกุล</th>
-                <th rowspan="2" class="text-left border-r border-slate-300">วิชาเอก</th>
-                <th rowspan="2" class="border-r border-slate-300">ความสัมพันธ์<br><span class="text-[10px] font-normal">(ตัวเลข 1-3)</span></th>
-                <th rowspan="2" class="text-left border-r border-slate-300">วิชาที่ปฏิบัติการสอนในสถานศึกษา</th>
-                <th rowspan="2" class="text-left border-r border-slate-300">อาจารย์นิเทศก์วิชาครู</th>
-                <th rowspan="2" class="text-left border-r border-slate-300">อาจารย์นิเทศก์วิชาเอก</th>
-                <th rowspan="2" class="text-left border-r-2 border-slate-400">ครูพี่เลี้ยง</th>
-                <th colspan="8" class="!bg-indigo-100 !text-indigo-950 border-r-2 border-indigo-300">อาจารย์นิเทศก์วิชาครู</th>
-                <th colspan="8" class="!bg-blue-100 !text-blue-950 border-r-2 border-blue-300">อาจารย์นิเทศก์วิชาเอก</th>
-                <th colspan="8" class="!bg-amber-100 !text-amber-950">ครูพี่เลี้ยง</th>
+                <th rowspan="2" class="border-r border-amber-300">ลำดับ</th>
+                <th rowspan="2" class="text-left border-r border-amber-300">เลขบัตรประชาชน</th>
+                <th rowspan="2" class="text-left border-r border-amber-300">ชื่อ-นามสกุล</th>
+                <th rowspan="2" class="text-left border-r border-amber-300">วิชาเอก</th>
+                <th rowspan="2" class="border-r border-amber-300">ความสัมพันธ์<br><span class="text-[10px] font-normal">(ตัวเลข 1-3)</span></th>
+                <th rowspan="2" class="text-left border-r border-amber-300">วิชาที่ปฏิบัติการสอนในสถานศึกษา</th>
+                <th rowspan="2" class="text-left border-r border-amber-300">อาจารย์นิเทศก์วิชาครู</th>
+                <th rowspan="2" class="text-left border-r border-amber-300">อาจารย์นิเทศก์วิชาเอก</th>
+                <th rowspan="2" class="text-left border-r-2 border-red-800/40">ครูพี่เลี้ยง</th>
+                <th colspan="8" class="!bg-red-100 !text-red-950 border-r-2 border-red-300">อาจารย์นิเทศก์วิชาครู</th>
+                <th colspan="8" class="!bg-orange-100 !text-orange-950 border-r-2 border-orange-300">อาจารย์นิเทศก์วิชาเอก</th>
+                <th colspan="8" class="!bg-yellow-200 !text-red-950">ครูพี่เลี้ยง</th>
               </tr>
               <tr class="text-[11px]">
                 <!-- อาจารย์นิเทศก์วิชาครู (8 คอลัมน์) -->
-                <th class="!bg-indigo-50 !text-indigo-900">1.1 ด้านการปฏิบัติหน้าที่ครู<br><span class="font-normal">(เต็ม 20)</span></th>
-                <th class="!bg-indigo-50 !text-indigo-900">1.2 ด้านการจัดการเรียนรู้<br><span class="font-normal">(เต็ม 24)</span></th>
-                <th class="!bg-indigo-50 !text-indigo-900">1.3 ด้านความสัมพันธ์ฯ<br><span class="font-normal">(เต็ม 16)</span></th>
-                <th class="!bg-indigo-50 !text-indigo-900">2.1 จรรยาบรรณต่อตนเอง<br><span class="font-normal">(เต็ม 8)</span></th>
-                <th class="!bg-indigo-50 !text-indigo-900">2.2 จรรยาบรรณต่อวิชาชีพ<br><span class="font-normal">(เต็ม 8)</span></th>
-                <th class="!bg-indigo-50 !text-indigo-900">2.3 จรรยาบรรณต่อผู้รับบริการ<br><span class="font-normal">(เต็ม 8)</span></th>
-                <th class="!bg-indigo-50 !text-indigo-900">2.4 จรรยาบรรณต่อผู้ร่วมวิชาชีพ<br><span class="font-normal">(เต็ม 8)</span></th>
-                <th class="!bg-indigo-50 !text-indigo-900 border-r-2 border-indigo-300">2.5 จรรยาบรรณต่อสังคม<br><span class="font-normal">(เต็ม 8)</span></th>
+                <th class="!bg-red-50 !text-red-900">1.1 ด้านการปฏิบัติหน้าที่ครู<br><span class="font-normal">(เต็ม 20)</span></th>
+                <th class="!bg-red-50 !text-red-900">1.2 ด้านการจัดการเรียนรู้<br><span class="font-normal">(เต็ม 24)</span></th>
+                <th class="!bg-red-50 !text-red-900">1.3 ด้านความสัมพันธ์ฯ<br><span class="font-normal">(เต็ม 16)</span></th>
+                <th class="!bg-red-50 !text-red-900">2.1 จรรยาบรรณต่อตนเอง<br><span class="font-normal">(เต็ม 8)</span></th>
+                <th class="!bg-red-50 !text-red-900">2.2 จรรยาบรรณต่อวิชาชีพ<br><span class="font-normal">(เต็ม 8)</span></th>
+                <th class="!bg-red-50 !text-red-900">2.3 จรรยาบรรณต่อผู้รับบริการ<br><span class="font-normal">(เต็ม 8)</span></th>
+                <th class="!bg-red-50 !text-red-900">2.4 จรรยาบรรณต่อผู้ร่วมวิชาชีพ<br><span class="font-normal">(เต็ม 8)</span></th>
+                <th class="!bg-red-50 !text-red-900 border-r-2 border-red-300">2.5 จรรยาบรรณต่อสังคม<br><span class="font-normal">(เต็ม 8)</span></th>
                 <!-- อาจารย์นิเทศก์วิชาเอก (8 คอลัมน์) -->
-                <th class="!bg-blue-50 !text-blue-900">1.1 ด้านการปฏิบัติหน้าที่ครู<br><span class="font-normal">(เต็ม 20)</span></th>
-                <th class="!bg-blue-50 !text-blue-900">1.2 ด้านการจัดการเรียนรู้<br><span class="font-normal">(เต็ม 24)</span></th>
-                <th class="!bg-blue-50 !text-blue-900">1.3 ด้านความสัมพันธ์ฯ<br><span class="font-normal">(เต็ม 16)</span></th>
-                <th class="!bg-blue-50 !text-blue-900">2.1 จรรยาบรรณต่อตนเอง<br><span class="font-normal">(เต็ม 8)</span></th>
-                <th class="!bg-blue-50 !text-blue-900">2.2 จรรยาบรรณต่อวิชาชีพ<br><span class="font-normal">(เต็ม 8)</span></th>
-                <th class="!bg-blue-50 !text-blue-900">2.3 จรรยาบรรณต่อผู้รับบริการ<br><span class="font-normal">(เต็ม 8)</span></th>
-                <th class="!bg-blue-50 !text-blue-900">2.4 จรรยาบรรณต่อผู้ร่วมวิชาชีพ<br><span class="font-normal">(เต็ม 8)</span></th>
-                <th class="!bg-blue-50 !text-blue-900 border-r-2 border-blue-300">2.5 จรรยาบรรณต่อสังคม<br><span class="font-normal">(เต็ม 8)</span></th>
+                <th class="!bg-orange-50 !text-orange-950">1.1 ด้านการปฏิบัติหน้าที่ครู<br><span class="font-normal">(เต็ม 20)</span></th>
+                <th class="!bg-orange-50 !text-orange-950">1.2 ด้านการจัดการเรียนรู้<br><span class="font-normal">(เต็ม 24)</span></th>
+                <th class="!bg-orange-50 !text-orange-950">1.3 ด้านความสัมพันธ์ฯ<br><span class="font-normal">(เต็ม 16)</span></th>
+                <th class="!bg-orange-50 !text-orange-950">2.1 จรรยาบรรณต่อตนเอง<br><span class="font-normal">(เต็ม 8)</span></th>
+                <th class="!bg-orange-50 !text-orange-950">2.2 จรรยาบรรณต่อวิชาชีพ<br><span class="font-normal">(เต็ม 8)</span></th>
+                <th class="!bg-orange-50 !text-orange-950">2.3 จรรยาบรรณต่อผู้รับบริการ<br><span class="font-normal">(เต็ม 8)</span></th>
+                <th class="!bg-orange-50 !text-orange-950">2.4 จรรยาบรรณต่อผู้ร่วมวิชาชีพ<br><span class="font-normal">(เต็ม 8)</span></th>
+                <th class="!bg-orange-50 !text-orange-950 border-r-2 border-orange-300">2.5 จรรยาบรรณต่อสังคม<br><span class="font-normal">(เต็ม 8)</span></th>
                 <!-- ครูพี่เลี้ยง (8 คอลัมน์) -->
-                <th class="!bg-amber-50 !text-amber-900">1.1 ด้านการปฏิบัติหน้าที่ครู<br><span class="font-normal">(เต็ม 20)</span></th>
-                <th class="!bg-amber-50 !text-amber-900">1.2 ด้านการจัดการเรียนรู้<br><span class="font-normal">(เต็ม 24)</span></th>
-                <th class="!bg-amber-50 !text-amber-900">1.3 ด้านความสัมพันธ์ฯ<br><span class="font-normal">(เต็ม 16)</span></th>
-                <th class="!bg-amber-50 !text-amber-900">2.1 จรรยาบรรณต่อตนเอง<br><span class="font-normal">(เต็ม 8)</span></th>
-                <th class="!bg-amber-50 !text-amber-900">2.2 จรรยาบรรณต่อวิชาชีพ<br><span class="font-normal">(เต็ม 8)</span></th>
-                <th class="!bg-amber-50 !text-amber-900">2.3 จรรยาบรรณต่อผู้รับบริการ<br><span class="font-normal">(เต็ม 8)</span></th>
-                <th class="!bg-amber-50 !text-amber-900">2.4 จรรยาบรรณต่อผู้ร่วมวิชาชีพ<br><span class="font-normal">(เต็ม 8)</span></th>
-                <th class="!bg-amber-50 !text-amber-900">2.5 จรรยาบรรณต่อสังคม<br><span class="font-normal">(เต็ม 8)</span></th>
+                <th class="!bg-yellow-50 !text-amber-950">1.1 ด้านการปฏิบัติหน้าที่ครู<br><span class="font-normal">(เต็ม 20)</span></th>
+                <th class="!bg-yellow-50 !text-amber-950">1.2 ด้านการจัดการเรียนรู้<br><span class="font-normal">(เต็ม 24)</span></th>
+                <th class="!bg-yellow-50 !text-amber-950">1.3 ด้านความสัมพันธ์ฯ<br><span class="font-normal">(เต็ม 16)</span></th>
+                <th class="!bg-yellow-50 !text-amber-950">2.1 จรรยาบรรณต่อตนเอง<br><span class="font-normal">(เต็ม 8)</span></th>
+                <th class="!bg-yellow-50 !text-amber-950">2.2 จรรยาบรรณต่อวิชาชีพ<br><span class="font-normal">(เต็ม 8)</span></th>
+                <th class="!bg-yellow-50 !text-amber-950">2.3 จรรยาบรรณต่อผู้รับบริการ<br><span class="font-normal">(เต็ม 8)</span></th>
+                <th class="!bg-yellow-50 !text-amber-950">2.4 จรรยาบรรณต่อผู้ร่วมวิชาชีพ<br><span class="font-normal">(เต็ม 8)</span></th>
+                <th class="!bg-yellow-50 !text-amber-950">2.5 จรรยาบรรณต่อสังคม<br><span class="font-normal">(เต็ม 8)</span></th>
               </tr>
             </thead>
             <tbody id="reportTableBody">
-              <tr><td colspan="33" class="text-center py-8 text-slate-400">ยังไม่มีข้อมูลรายงานผลการประเมิน</td></tr>
+              <tr><td colspan="33" class="text-center py-8 text-stone-500">ยังไม่มีข้อมูลรายงานผลการประเมิน</td></tr>
             </tbody>
           </table>
         </div>
 
         <!-- คำอธิบายรหัสความสัมพันธ์ 1-3 -->
-        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1">
-          <div class="font-heading font-bold text-slate-900 mb-1">คำอธิบายรหัส "ความสัมพันธ์" (ตัวเลข 1-3)</div>
-          <div><span class="inline-block w-5 font-bold text-blue-900">1</span> = (1) ตรงกับกลุ่มสาระการเรียนรู้ในหลักสูตรการศึกษาขั้นพื้นฐาน หรือประเภทวิชาในหลักสูตรประกาศนียบัตรวิชาชีพ หรือประกาศนียบัตรวิชาชีพชั้นสูง</div>
-          <div><span class="inline-block w-5 font-bold text-blue-900">2</span> = (2) สัมพันธ์กับกลุ่มสาระการเรียนรู้ในหลักสูตรการศึกษาขั้นพื้นฐาน หรือประเภทวิชาในหลักสูตรประกาศนียบัตรวิชาชีพ หรือประกาศนียบัตรวิชาชีพชั้นสูง</div>
-          <div><span class="inline-block w-5 font-bold text-blue-900">3</span> = (3) ไม่ตรง/ไม่สัมพันธ์กับกลุ่มสาระการเรียนรู้ในหลักสูตรการศึกษาขั้นพื้นฐาน หรือประเภทวิชาในหลักสูตรประกาศนียบัตรวิชาชีพ หรือประกาศนียบัตรวิชาชีพชั้นสูง</div>
+        <div class="p-4 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-stone-800 space-y-1">
+          <div class="font-heading font-bold text-red-950 mb-1">คำอธิบายรหัส "ความสัมพันธ์" (ตัวเลข 1-3)</div>
+          <div><span class="inline-block w-5 font-bold text-red-800">1</span> = (1) ตรงกับกลุ่มสาระการเรียนรู้ในหลักสูตรการศึกษาขั้นพื้นฐาน หรือประเภทวิชาในหลักสูตรประกาศนียบัตรวิชาชีพ หรือประกาศนียบัตรวิชาชีพชั้นสูง</div>
+          <div><span class="inline-block w-5 font-bold text-red-800">2</span> = (2) สัมพันธ์กับกลุ่มสาระการเรียนรู้ในหลักสูตรการศึกษาขั้นพื้นฐาน หรือประเภทวิชาในหลักสูตรประกาศนียบัตรวิชาชีพ หรือประกาศนียบัตรวิชาชีพชั้นสูง</div>
+          <div><span class="inline-block w-5 font-bold text-red-800">3</span> = (3) ไม่ตรง/ไม่สัมพันธ์กับกลุ่มสาระการเรียนรู้ในหลักสูตรการศึกษาขั้นพื้นฐาน หรือประเภทวิชาในหลักสูตรประกาศนียบัตรวิชาชีพ หรือประกาศนียบัตรวิชาชีพชั้นสูง</div>
         </div>
       </div>
 
@@ -347,8 +347,8 @@
       <div id="adminTabSummary" class="hidden p-5">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
-            <h3 class="font-heading font-bold text-slate-900">สรุปสถานะและคะแนนเฉลี่ยรายบุคคล</h3>
-            <p class="text-xs text-slate-500">แสดงนักศึกษาทุกคนตามปีการศึกษาและสาขาวิชาที่เลือก (หากมีผู้ประเมินมากกว่า 1 คน จะคำนวณค่าเฉลี่ยแต่ละหัวข้อย่อยให้อัตโนมัติ)</p>
+            <h3 class="font-heading font-bold text-stone-900">สรุปสถานะและคะแนนเฉลี่ยรายบุคคล</h3>
+            <p class="text-xs text-stone-600">แสดงนักศึกษาทุกคนตามปีการศึกษาและสาขาวิชาที่เลือก (หากมีผู้ประเมินมากกว่า 1 คน จะคำนวณค่าเฉลี่ยแต่ละหัวข้อย่อยให้อัตโนมัติ)</p>
           </div>
           <button
             type="button"
@@ -375,35 +375,35 @@
                 <th class="text-left">สาขาวิชา</th>
                 <th class="text-left">หมู่เรียน</th>
                 <th>สถานะ</th>
-                <th class="bg-blue-50 text-blue-900">1.1 (20)</th>
-                <th class="bg-blue-50 text-blue-900">1.2 (24)</th>
-                <th class="bg-blue-50 text-blue-900">1.3 (16)</th>
-                <th class="bg-blue-100 text-blue-950">ด้าน 1 (60)</th>
-                <th class="bg-emerald-50 text-emerald-900">2.1 (8)</th>
-                <th class="bg-emerald-50 text-emerald-900">2.2 (8)</th>
-                <th class="bg-emerald-50 text-emerald-900">2.3 (8)</th>
-                <th class="bg-emerald-50 text-emerald-900">2.4 (8)</th>
-                <th class="bg-emerald-50 text-emerald-900">2.5 (8)</th>
-                <th class="bg-emerald-100 text-emerald-950">ด้าน 2 (40)</th>
-                <th class="bg-amber-100 text-amber-950">รวม (100)</th>
+                <th class="!bg-red-50 !text-red-900">1.1 (20)</th>
+                <th class="!bg-red-50 !text-red-900">1.2 (24)</th>
+                <th class="!bg-red-50 !text-red-900">1.3 (16)</th>
+                <th class="!bg-red-100 !text-red-950">ด้าน 1 (60)</th>
+                <th class="!bg-amber-50 !text-amber-900">2.1 (8)</th>
+                <th class="!bg-amber-50 !text-amber-900">2.2 (8)</th>
+                <th class="!bg-amber-50 !text-amber-900">2.3 (8)</th>
+                <th class="!bg-amber-50 !text-amber-900">2.4 (8)</th>
+                <th class="!bg-amber-50 !text-amber-900">2.5 (8)</th>
+                <th class="!bg-amber-100 !text-amber-950">ด้าน 2 (40)</th>
+                <th class="!bg-yellow-200 !text-red-950">รวม (100)</th>
               </tr>
             </thead>
             <tbody id="studentSummaryTableBody">
-              <tr><td colspan="20" class="text-center py-8 text-slate-400">ยังไม่มีข้อมูลนักศึกษา</td></tr>
+              <tr><td colspan="20" class="text-center py-8 text-stone-500">ยังไม่มีข้อมูลนักศึกษา</td></tr>
             </tbody>
           </table>
         </div>
       </div>
 
-      <!-- แท็บ 3: อัพโหลดและจัดการข้อมูลนักศึกษา -->
+      <!-- แท็บ 4: อัพโหลดและจัดการข้อมูลนักศึกษา -->
       <div id="adminTabUpload" class="hidden p-5 space-y-6">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <!-- กล่องอัพโหลดไฟล์ -->
-          <div class="lg:col-span-5 p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+          <div class="lg:col-span-5 p-5 rounded-2xl bg-amber-50/50 border border-amber-200 space-y-4">
             <div class="flex items-start justify-between gap-2">
               <div>
-                <h3 class="font-heading font-bold text-slate-900 text-base">อัพโหลดไฟล์ข้อมูลนักศึกษาทั้งไฟล์</h3>
-                <p class="text-xs text-slate-500 mt-0.5">รองรับไฟล์ Excel (<code>.xlsx</code>, <code>.xls</code>) และ <code>.csv</code></p>
+                <h3 class="font-heading font-bold text-stone-900 text-base">อัพโหลดไฟล์ข้อมูลนักศึกษาทั้งไฟล์</h3>
+                <p class="text-xs text-stone-600 mt-0.5">รองรับไฟล์ Excel (<code>.xlsx</code>, <code>.xls</code>) และ <code>.csv</code></p>
               </div>
               <button
                 type="button"
@@ -434,20 +434,20 @@
               onclick="document.getElementById('studentFileInput').click()"
             >
               <input type="file" id="studentFileInput" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleStudentFileSelected(event)" />
-              <svg class="w-10 h-10 mx-auto text-blue-900/70 mb-2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <svg class="w-10 h-10 mx-auto text-red-800/80 mb-2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
               </svg>
-              <p class="font-heading font-semibold text-sm text-slate-800">คลิกเลือกไฟล์ หรือลากไฟล์มาวางที่นี่</p>
-              <p class="text-xs text-slate-500 mt-1">คอลัมน์ที่รองรับ: ปีการศึกษา, รหัสนักศึกษา, เลขบัตรประจำตัวประชาชน, คำนำหน้า, ชื่อ, นามสกุล, สาขาวิชา, หมู่เรียน, คณะ</p>
+              <p class="font-heading font-semibold text-sm text-stone-900">คลิกเลือกไฟล์ หรือลากไฟล์มาวางที่นี่</p>
+              <p class="text-xs text-stone-600 mt-1">คอลัมน์ที่รองรับ: ปีการศึกษา, รหัสนักศึกษา, เลขบัตรประจำตัวประชาชน, คำนำหน้า, ชื่อ, นามสกุล, สาขาวิชา, หมู่เรียน, คณะ</p>
             </div>
 
             <!-- พรีวิวไฟล์ก่อนอัพโหลด -->
             <div id="uploadPreviewBox" class="hidden space-y-3">
-              <div class="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 flex items-center justify-between">
+              <div class="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-red-950 flex items-center justify-between">
                 <span id="uploadPreviewStats" class="font-semibold"></span>
-                <button type="button" onclick="clearUploadPreview()" class="text-red-600 hover:underline font-semibold cursor-pointer">ล้างไฟล์</button>
+                <button type="button" onclick="clearUploadPreview()" class="text-red-700 hover:underline font-semibold cursor-pointer">ล้างไฟล์</button>
               </div>
-              <div class="max-h-48 overflow-auto border border-slate-200 rounded-lg bg-white">
+              <div class="max-h-48 overflow-auto border border-amber-200 rounded-lg bg-white">
                 <table class="admin-table text-xs">
                   <thead>
                     <tr>
@@ -467,7 +467,7 @@
               <button
                 type="button"
                 onclick="confirmUploadStudents()"
-                class="w-full py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-heading font-semibold shadow transition cursor-pointer"
+                class="w-full py-2.5 rounded-xl aru-btn-crimson font-heading font-semibold shadow border-b-2 border-yellow-400 transition cursor-pointer"
               >
                 ยืนยันอัพโหลดข้อมูลนักศึกษาขึ้นระบบ
               </button>
@@ -477,8 +477,8 @@
           <!-- ตารางรายชื่อนักศึกษาที่มีอยู่ในระบบ -->
           <div class="lg:col-span-7 space-y-3">
             <div class="flex items-center justify-between">
-              <h3 class="font-heading font-bold text-slate-900 text-base">รายชื่อนักศึกษาในระบบ (ตามตัวกรองปีการศึกษา/สาขาวิชา)</h3>
-              <span id="studentListCountBadge" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold">0 คน</span>
+              <h3 class="font-heading font-bold text-stone-900 text-base">รายชื่อนักศึกษาในระบบ (ตามตัวกรองปีการศึกษา/สาขาวิชา)</h3>
+              <span id="studentListCountBadge" class="px-2.5 py-1 rounded-full bg-amber-100 text-red-900 text-xs font-semibold">0 คน</span>
             </div>
             <div class="admin-table-wrap max-h-[520px] overflow-y-auto">
               <table class="admin-table">
@@ -497,7 +497,7 @@
                   </tr>
                 </thead>
                 <tbody id="studentsManageTableBody">
-                  <tr><td colspan="10" class="text-center py-8 text-slate-400">ยังไม่มีข้อมูลนักศึกษาในระบบ</td></tr>
+                  <tr><td colspan="10" class="text-center py-8 text-stone-500">ยังไม่มีข้อมูลนักศึกษาในระบบ</td></tr>
                 </tbody>
               </table>
             </div>
@@ -505,12 +505,12 @@
         </div>
       </div>
 
-      <!-- แท็บ 4: ตั้งค่าระบบ -->
+      <!-- แท็บ 5: ตั้งค่าระบบ -->
       <div id="adminTabSettings" class="hidden p-5">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
           <!-- เปลี่ยนรหัสผ่าน -->
-          <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200">
-            <h3 class="font-heading font-bold text-slate-900 mb-3">เปลี่ยนรหัสผ่านผู้ดูแลระบบ</h3>
+          <div class="p-5 rounded-2xl bg-amber-50/50 border border-amber-200">
+            <h3 class="font-heading font-bold text-stone-900 mb-3">เปลี่ยนรหัสผ่านผู้ดูแลระบบ</h3>
             <form onsubmit="handleChangeAdminPassword(event)" class="space-y-3">
               <div>
                 <label class="aru-label text-xs" for="currentAdminPass">รหัสผ่านปัจจุบัน</label>
@@ -524,22 +524,22 @@
                 <label class="aru-label text-xs" for="confirmAdminPass">ยืนยันรหัสผ่านใหม่</label>
                 <input type="password" id="confirmAdminPass" class="aru-input text-sm" minlength="4" required />
               </div>
-              <button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-heading font-semibold text-sm cursor-pointer">
+              <button type="submit" class="px-5 py-2.5 rounded-xl aru-btn-crimson font-heading font-semibold text-sm cursor-pointer">
                 บันทึกรหัสผ่านใหม่
               </button>
             </form>
           </div>
 
           <!-- เปลี่ยนการเชื่อมต่อ Google Sheet -->
-          <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200">
-            <h3 class="font-heading font-bold text-slate-900 mb-1">เชื่อมต่อไฟล์ Google Sheet ฐานข้อมูล</h3>
-            <p class="text-xs text-slate-500 mb-3">หากต้องการสลับไปใช้ไฟล์ Google Sheet อื่น สามารถวาง URL หรือ Spreadsheet ID ได้ที่นี่ (ระบบจะสร้างชีต Students, Evaluations, Config ให้อัตโนมัติ)</p>
+          <div class="p-5 rounded-2xl bg-amber-50/50 border border-amber-200">
+            <h3 class="font-heading font-bold text-stone-900 mb-1">เชื่อมต่อไฟล์ Google Sheet ฐานข้อมูล</h3>
+            <p class="text-xs text-stone-600 mb-3">หากต้องการสลับไปใช้ไฟล์ Google Sheet อื่น สามารถวาง URL หรือ Spreadsheet ID ได้ที่นี่ (ระบบจะสร้างชีต Students, ชีตประเภทผู้ประเมิน, Config ให้อัตโนมัติ)</p>
             <form onsubmit="handleUpdateSpreadsheet(event)" class="space-y-3">
               <div>
                 <label class="aru-label text-xs" for="spreadsheetIdInput">Google Sheet URL หรือ Spreadsheet ID</label>
                 <input type="text" id="spreadsheetIdInput" class="aru-input text-sm" placeholder="https://docs.google.com/spreadsheets/d/..." required />
               </div>
-              <button type="submit" class="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-heading font-semibold text-sm cursor-pointer">
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-yellow-400 hover:bg-yellow-500 text-red-950 font-heading font-bold text-sm cursor-pointer shadow-xs">
                 บันทึกการเชื่อมต่อ
               </button>
             </form>
@@ -550,20 +550,20 @@
   </div>
 
   <!-- Modal แสดงรายละเอียดผลการประเมินรายบุคคลครบทั้ง 25 ข้อ -->
-  <div id="evalDetailModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
-      <div class="bg-blue-950 text-white px-6 py-4 flex items-center justify-between">
+  <div id="evalDetailModal" class="hidden fixed inset-0 z-50 bg-red-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden border-2 border-yellow-400">
+      <div class="bg-gradient-to-r from-[#6b0f1a] to-[#991b1b] text-white px-6 py-4 flex items-center justify-between border-b-2 border-yellow-400">
         <div>
           <h3 class="font-heading font-bold text-lg">รายละเอียดผลการประเมินสมรรถนะทางวิชาชีพครู</h3>
-          <p id="modalEvalSubtitle" class="text-xs text-blue-200"></p>
+          <p id="modalEvalSubtitle" class="text-xs text-yellow-200"></p>
         </div>
-        <button type="button" onclick="closeEvalDetailModal()" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">
+        <button type="button" onclick="closeEvalDetailModal()" class="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer">
           ✕
         </button>
       </div>
       <div id="modalEvalContent" class="p-6 overflow-y-auto space-y-5 text-sm"></div>
-      <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
-        <button type="button" onclick="closeEvalDetailModal()" class="px-5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-heading text-sm cursor-pointer">
+      <div class="px-6 py-3 bg-amber-50/70 border-t border-amber-200 flex justify-end">
+        <button type="button" onclick="closeEvalDetailModal()" class="px-5 py-2 rounded-lg aru-btn-crimson font-heading font-semibold text-sm cursor-pointer">
           ปิดหน้าต่าง
         </button>
       </div>

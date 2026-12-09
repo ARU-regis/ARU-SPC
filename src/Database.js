@@ -383,7 +383,7 @@ function ensureSheetsExist() {
 function styleHeaderRow_(sheet, colCount) {
   var headerRange = sheet.getRange(1, 1, 1, colCount);
   headerRange
-    .setBackground('#1e3a5f')
+    .setBackground('#8b1523')
     .setFontColor('#ffffff')
     .setFontWeight('bold')
     .setVerticalAlignment('middle')

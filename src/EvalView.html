@@ -5,12 +5,12 @@
       <!-- ขั้นตอนที่ 1: กรอกเลขบัตรประจำตัวประชาชน -->
       <div>
         <div class="flex items-start gap-3 mb-3">
-          <div class="w-9 h-9 rounded-xl bg-blue-900 text-white flex items-center justify-center shrink-0 font-heading font-bold text-base shadow">
+          <div class="w-9 h-9 rounded-xl bg-red-800 text-yellow-300 flex items-center justify-center shrink-0 font-heading font-bold text-base shadow">
             1
           </div>
           <div>
-            <h2 class="text-lg sm:text-xl font-bold text-slate-900">กรอกรหัสบัตรประจำตัวประชาชนนักศึกษา</h2>
-            <p class="text-sm text-slate-600 mt-0.5">กรอกรหัสบัตรประจำตัวประชาชน 13 หลักของนักศึกษาผู้รับการประเมิน</p>
+            <h2 class="text-lg sm:text-xl font-bold text-stone-900">กรอกรหัสบัตรประจำตัวประชาชนนักศึกษา</h2>
+            <p class="text-sm text-stone-600 mt-0.5">กรอกรหัสบัตรประจำตัวประชาชน 13 หลักของนักศึกษาผู้รับการประเมิน</p>
           </div>
         </div>
         <div class="relative">
@@ -24,21 +24,21 @@
             autocomplete="off"
             required
           />
-          <span id="nidCounter" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">0/13</span>
+          <span id="nidCounter" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-stone-500">0/13</span>
         </div>
       </div>
 
       <!-- ขั้นตอนที่ 2: เลือกประเภทของผู้ประเมิน -->
-      <div class="pt-4 border-t border-slate-200/80">
+      <div class="pt-4 border-t border-amber-200/80">
         <div class="flex items-start gap-3 mb-3">
-          <div class="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shrink-0 font-heading font-bold text-base shadow">
+          <div class="w-9 h-9 rounded-xl bg-yellow-400 text-red-950 flex items-center justify-center shrink-0 font-heading font-bold text-base shadow">
             2
           </div>
           <div>
-            <label for="evaluatorTypeSelect" class="text-lg sm:text-xl font-heading font-bold text-slate-900 block">
+            <label for="evaluatorTypeSelect" class="text-lg sm:text-xl font-heading font-bold text-stone-900 block">
               เลือกประเภทของผู้ประเมิน <span class="req-star">*</span>
             </label>
-            <p class="text-sm text-slate-600 mt-0.5">ระบบจะแยกบันทึกผลการประเมินออกเป็นแต่ละชีตตามประเภทผู้ประเมินโดยอัตโนมัติ</p>
+            <p class="text-sm text-stone-600 mt-0.5">ระบบจะแยกบันทึกผลการประเมินออกเป็นแต่ละชีตตามประเภทผู้ประเมินโดยอัตโนมัติ</p>
           </div>
         </div>
         <div class="flex flex-col sm:flex-row gap-3">
@@ -46,7 +46,7 @@
             <select
               id="evaluatorTypeSelect"
               onchange="onEvaluatorTypeChange()"
-              class="aru-select text-base font-semibold text-blue-950"
+              class="aru-select text-base font-semibold text-red-950"
               required
             >
               <option value="">-- กรุณาเลือกประเภทของผู้ประเมิน --</option>
@@ -57,9 +57,9 @@
           </div>
           <button
             type="submit"
-            class="px-8 py-3 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-heading font-semibold shadow-md transition flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+            class="px-8 py-3 rounded-xl aru-btn-crimson font-heading font-semibold shadow-md transition flex items-center justify-center gap-2 shrink-0 cursor-pointer border-b-2 border-yellow-400"
           >
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <svg class="w-5 h-5 text-yellow-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
             </svg>
             ค้นหานักศึกษา
@@ -69,8 +69,8 @@
     </form>
 
     <!-- ข้อความแจ้งเตือนเมื่อค้นหาไม่พบ -->
-    <div id="searchErrorBox" class="hidden mt-4 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-start gap-2.5">
-      <svg class="w-5 h-5 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+    <div id="searchErrorBox" class="hidden mt-4 p-4 rounded-xl bg-red-50 border border-red-300 text-red-800 text-sm font-medium flex items-start gap-2.5">
+      <svg class="w-5 h-5 shrink-0 mt-0.5 text-red-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
       </svg>
       <span id="searchErrorText"></span>
@@ -80,57 +80,57 @@
   <!-- พื้นที่แสดงข้อมูลนักศึกษา + ฟอร์มประเมิน (ซ่อนไว้จนกว่าจะค้นหาเจอ) -->
   <div id="evaluationWorkflow" class="hidden space-y-6 fade-in">
     <!-- การ์ดข้อมูลนักศึกษา -->
-    <div class="aru-card overflow-hidden border-l-4 border-l-amber-500">
-      <div class="bg-gradient-to-r from-slate-900 to-blue-900 px-6 py-3.5 text-white flex flex-wrap items-center justify-between gap-2">
+    <div class="aru-card overflow-hidden border-l-4 border-l-yellow-400">
+      <div class="bg-gradient-to-r from-[#6b0f1a] via-[#991b1b] to-[#b4232c] px-6 py-3.5 text-white flex flex-wrap items-center justify-between gap-2 border-b-2 border-yellow-400">
         <div class="flex flex-wrap items-center gap-2.5">
-          <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <svg class="w-5 h-5 text-yellow-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
           </svg>
           <span class="font-heading font-semibold text-base">ข้อมูลนักศึกษาผู้รับการประเมิน</span>
-          <span id="activeEvaluatorTypeBadge" class="px-3 py-0.5 rounded-full bg-amber-400 text-slate-950 text-xs font-heading font-bold"></span>
+          <span id="activeEvaluatorTypeBadge" class="px-3 py-0.5 rounded-full bg-yellow-400 text-red-950 text-xs font-heading font-bold shadow-xs"></span>
         </div>
         <div id="studentYearSelectorWrap" class="hidden flex items-center gap-2 text-sm">
-          <label for="studentRecordSelect" class="text-blue-100">เลือกปีการศึกษา:</label>
-          <select id="studentRecordSelect" onchange="handleSwitchStudentRecord()" class="rounded-lg bg-white text-slate-900 px-2.5 py-1 text-sm font-semibold"></select>
+          <label for="studentRecordSelect" class="text-yellow-100">เลือกปีการศึกษา:</label>
+          <select id="studentRecordSelect" onchange="handleSwitchStudentRecord()" class="rounded-lg bg-white text-stone-900 px-2.5 py-1 text-sm font-semibold"></select>
         </div>
       </div>
 
       <div class="p-6">
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 sm:col-span-2">
-            <div class="text-xs text-slate-500 font-medium">ชื่อ-นามสกุลนักศึกษา</div>
-            <div id="stDisplayName" class="text-base font-bold text-slate-900 mt-0.5">-</div>
+          <div class="p-3.5 rounded-xl bg-amber-50/50 border border-amber-200/80 sm:col-span-2">
+            <div class="text-xs text-stone-600 font-semibold">ชื่อ-นามสกุลนักศึกษา</div>
+            <div id="stDisplayName" class="text-base font-bold text-stone-900 mt-0.5">-</div>
           </div>
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-            <div class="text-xs text-slate-500 font-medium">รหัสนักศึกษา</div>
-            <div id="stStudentId" class="text-base font-bold text-blue-900 mt-0.5">-</div>
+          <div class="p-3.5 rounded-xl bg-amber-50/50 border border-amber-200/80">
+            <div class="text-xs text-stone-600 font-semibold">รหัสนักศึกษา</div>
+            <div id="stStudentId" class="text-base font-bold text-red-900 mt-0.5">-</div>
           </div>
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-            <div class="text-xs text-slate-500 font-medium">เลขบัตรประจำตัวประชาชน</div>
-            <div id="stNationalId" class="text-base font-semibold text-slate-800 mt-0.5 tracking-wide">-</div>
+          <div class="p-3.5 rounded-xl bg-amber-50/50 border border-amber-200/80">
+            <div class="text-xs text-stone-600 font-semibold">เลขบัตรประจำตัวประชาชน</div>
+            <div id="stNationalId" class="text-base font-semibold text-stone-900 mt-0.5 tracking-wide">-</div>
           </div>
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-            <div class="text-xs text-slate-500 font-medium">สาขาวิชา</div>
-            <div id="stMajor" class="text-base font-semibold text-slate-800 mt-0.5">-</div>
+          <div class="p-3.5 rounded-xl bg-amber-50/50 border border-amber-200/80">
+            <div class="text-xs text-stone-600 font-semibold">สาขาวิชา</div>
+            <div id="stMajor" class="text-base font-semibold text-stone-900 mt-0.5">-</div>
           </div>
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-            <div class="text-xs text-slate-500 font-medium">หมู่เรียน</div>
-            <div id="stSection" class="text-base font-semibold text-slate-800 mt-0.5">-</div>
+          <div class="p-3.5 rounded-xl bg-amber-50/50 border border-amber-200/80">
+            <div class="text-xs text-stone-600 font-semibold">หมู่เรียน</div>
+            <div id="stSection" class="text-base font-semibold text-stone-900 mt-0.5">-</div>
           </div>
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-            <div class="text-xs text-slate-500 font-medium">คณะ</div>
-            <div id="stFaculty" class="text-base font-semibold text-slate-800 mt-0.5">-</div>
+          <div class="p-3.5 rounded-xl bg-amber-50/50 border border-amber-200/80">
+            <div class="text-xs text-stone-600 font-semibold">คณะ</div>
+            <div id="stFaculty" class="text-base font-semibold text-stone-900 mt-0.5">-</div>
           </div>
-          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200">
-            <div class="text-xs text-amber-800 font-medium">ปีการศึกษา</div>
-            <div id="stAcademicYear" class="text-base font-bold text-amber-900 mt-0.5">-</div>
+          <div class="p-3.5 rounded-xl bg-yellow-100/80 border border-yellow-400">
+            <div class="text-xs text-red-900 font-semibold">ปีการศึกษา</div>
+            <div id="stAcademicYear" class="text-base font-bold text-red-950 mt-0.5">-</div>
           </div>
         </div>
 
         <!-- แจ้งเตือนหากเคยมีการประเมินนักศึกษาคนนี้มาก่อน -->
-        <div id="prevEvalNotice" class="hidden mt-4 p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-sm">
+        <div id="prevEvalNotice" class="hidden mt-4 p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-sm">
           <div class="font-semibold flex items-center gap-2">
-            <svg class="w-4 h-4 text-blue-700 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <svg class="w-4 h-4 text-amber-700 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
             </svg>
             <span id="prevEvalText"></span>
@@ -140,20 +140,20 @@
     </div>
 
     <!-- กล่องแจ้งเตือนเมื่อพบว่ามีการกรอกข้อมูลของประเภทผู้ประเมินนี้เรียบร้อยแล้ว -->
-    <div id="alreadyEvaluatedBanner" class="hidden aru-card p-6 md:p-8 border-2 border-emerald-400 bg-emerald-50/70 text-center fade-in">
+    <div id="alreadyEvaluatedBanner" class="hidden aru-card p-6 md:p-8 border-2 border-emerald-500 bg-emerald-50/80 text-center fade-in">
       <div class="w-16 h-16 mx-auto rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mb-4 shadow-sm">
         <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
         </svg>
       </div>
-      <h3 class="text-2xl font-heading font-bold text-emerald-900">มีการกรอกข้อมูลเรียบร้อยแล้ว</h3>
-      <p id="alreadyEvaluatedSubtitle" class="text-sm sm:text-base text-emerald-800 mt-1.5 font-medium"></p>
-      <div id="alreadyEvaluatedDetails" class="max-w-xl mx-auto mt-4 p-4 rounded-xl bg-white border border-emerald-200 text-left text-sm text-slate-700 space-y-1.5"></div>
+      <h3 class="text-2xl font-heading font-bold text-emerald-950">มีการกรอกข้อมูลเรียบร้อยแล้ว</h3>
+      <p id="alreadyEvaluatedSubtitle" class="text-sm sm:text-base text-emerald-900 mt-1.5 font-medium"></p>
+      <div id="alreadyEvaluatedDetails" class="max-w-xl mx-auto mt-4 p-4 rounded-xl bg-white border border-emerald-200 text-left text-sm text-stone-800 space-y-1.5"></div>
       <div class="mt-6 flex flex-wrap justify-center gap-3">
         <button
           type="button"
           onclick="resetForNextStudent()"
-          class="px-6 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-heading font-semibold text-sm shadow transition cursor-pointer"
+          class="px-6 py-2.5 rounded-xl aru-btn-crimson font-heading font-semibold text-sm shadow transition cursor-pointer"
         >
           ค้นหานักศึกษาคนอื่น
         </button>
@@ -164,13 +164,13 @@
     <form id="evaluationForm" onsubmit="handleSubmitEvaluation(event)" novalidate>
       <!-- ส่วนที่ 3: ข้อมูลผู้ประเมินและสถานศึกษา -->
       <div class="aru-card p-6 md:p-8 mb-6">
-        <div class="flex items-start gap-3 mb-6 pb-4 border-b border-slate-200">
-          <div class="w-10 h-10 rounded-xl bg-blue-900 text-white flex items-center justify-center shrink-0 font-heading font-bold text-lg shadow">
+        <div class="flex items-start gap-3 mb-6 pb-4 border-b border-amber-200">
+          <div class="w-10 h-10 rounded-xl bg-red-800 text-yellow-300 flex items-center justify-center shrink-0 font-heading font-bold text-lg shadow">
             3
           </div>
           <div>
-            <h2 class="text-xl font-bold text-slate-900">ข้อมูลผู้ประเมินและสถานศึกษาที่ปฏิบัติการสอน</h2>
-            <p class="text-sm text-slate-600 mt-0.5">กรุณากรอกข้อมูลให้ครบถ้วนทุกช่องที่มีเครื่องหมาย <span class="text-red-600 font-bold">*</span></p>
+            <h2 class="text-xl font-bold text-stone-900">ข้อมูลผู้ประเมินและสถานศึกษาที่ปฏิบัติการสอน</h2>
+            <p class="text-sm text-stone-600 mt-0.5">กรุณากรอกข้อมูลให้ครบถ้วนทุกช่องที่มีเครื่องหมาย <span class="text-red-600 font-bold">*</span></p>
           </div>
         </div>
 
@@ -282,22 +282,22 @@
 
       <!-- ส่วนที่ 4: แบบประเมินสมรรถนะ 2 ด้าน (25 ข้อ) -->
       <div class="aru-card p-6 md:p-8 mb-6">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-200">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-amber-200">
           <div class="flex items-start gap-3">
-            <div class="w-10 h-10 rounded-xl bg-blue-900 text-white flex items-center justify-center shrink-0 font-heading font-bold text-lg shadow">
+            <div class="w-10 h-10 rounded-xl bg-red-800 text-yellow-300 flex items-center justify-center shrink-0 font-heading font-bold text-lg shadow">
               4
             </div>
             <div>
-              <h2 class="text-xl font-bold text-slate-900">แบบประเมินสมรรถนะทางวิชาชีพครู</h2>
-              <p class="text-sm text-slate-600 mt-0.5">โปรดติ๊กเลือกระดับคะแนน <span class="font-bold text-blue-900">1, 2, 3 หรือ 4</span> ให้ครบทุกข้อ (ทั้งหมด 25 ข้อ คะแนนเต็ม 100 คะแนน)</p>
+              <h2 class="text-xl font-bold text-stone-900">แบบประเมินสมรรถนะทางวิชาชีพครู</h2>
+              <p class="text-sm text-stone-700 mt-0.5">โปรดติ๊กเลือกระดับคะแนน <span class="font-bold text-red-800">1, 2, 3 หรือ 4</span> ให้ครบทุกข้อ (ทั้งหมด 25 ข้อ คะแนนเต็ม 100 คะแนน)</p>
             </div>
           </div>
           <!-- คำอธิบายระดับคะแนน -->
           <div class="flex flex-wrap gap-1.5 text-xs">
-            <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">1 = ปรับปรุง</span>
-            <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">2 = พอใช้</span>
-            <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-800 font-semibold">3 = ดี</span>
-            <span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 font-semibold">4 = ดีมาก</span>
+            <span class="px-2.5 py-1 rounded-lg bg-stone-100 text-stone-800 border border-stone-200 font-semibold">1 = ปรับปรุง</span>
+            <span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 font-semibold">2 = พอใช้</span>
+            <span class="px-2.5 py-1 rounded-lg bg-yellow-100 text-amber-950 border border-yellow-300 font-semibold">3 = ดี</span>
+            <span class="px-2.5 py-1 rounded-lg bg-red-100 text-red-900 border border-red-200 font-semibold">4 = ดีมาก</span>
           </div>
         </div>
 
@@ -305,22 +305,22 @@
         <div id="evaluationQuestionsContainer" class="space-y-8"></div>
       </div>
 
-      <!-- ส่วนที่ 4: คำรับรองของผู้ประเมิน -->
-      <div class="aru-card p-6 md:p-8 mb-6 border-2 border-amber-300/80 bg-amber-50/40">
-        <h3 class="text-lg font-bold text-slate-900 mb-3 flex items-center gap-2">
-          <svg class="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <!-- ส่วนที่ 5: คำรับรองของผู้ประเมิน -->
+      <div class="aru-card p-6 md:p-8 mb-6 border-2 border-yellow-400 bg-amber-50/70">
+        <h3 class="text-lg font-bold text-red-950 mb-3 flex items-center gap-2">
+          <svg class="w-5 h-5 text-red-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
           </svg>
           คำรับรองของผู้ประเมิน <span class="req-star">*</span>
         </h3>
-        <label for="certifyCheckbox" class="flex items-start gap-3.5 p-4 rounded-xl bg-white border border-amber-200 cursor-pointer hover:border-amber-400 transition">
+        <label for="certifyCheckbox" class="flex items-start gap-3.5 p-4 rounded-xl bg-white border border-amber-300 cursor-pointer hover:border-red-700 transition">
           <input
             type="checkbox"
             id="certifyCheckbox"
-            class="w-5 h-5 mt-0.5 rounded border-slate-400 text-blue-900 focus:ring-blue-900 shrink-0 cursor-pointer"
+            class="w-5 h-5 mt-0.5 rounded border-stone-400 accent-red-800 shrink-0 cursor-pointer"
             required
           />
-          <span class="text-slate-800 font-medium text-base leading-relaxed">
+          <span class="text-stone-900 font-medium text-base leading-relaxed">
             ขอรับรองว่าข้อมูลและการประเมินนี้เป็นธรรมและตรงตามข้อมูลจริงหรือหลักฐานที่สังเกตหรือพบได้เกี่ยวกับผู้รับการประเมิน
           </span>
         </label>
@@ -330,30 +330,30 @@
       <div class="sticky-score-bar rounded-2xl p-4 sm:px-6 flex flex-col md:flex-row items-center justify-between gap-4">
         <div class="flex flex-wrap items-center justify-center md:justify-start gap-3 sm:gap-5 text-sm">
           <div>
-            <span class="text-slate-500">ทำแล้ว:</span>
-            <span id="liveAnsweredCount" class="font-heading font-bold text-slate-900 ml-1">0/25</span>
+            <span class="text-stone-600 font-medium">ทำแล้ว:</span>
+            <span id="liveAnsweredCount" class="font-heading font-bold text-stone-900 ml-1">0/25</span>
           </div>
-          <div class="h-4 w-px bg-slate-300 hidden sm:block"></div>
+          <div class="h-4 w-px bg-amber-300 hidden sm:block"></div>
           <div>
-            <span class="text-slate-500">ด้านที่ 1:</span>
-            <span id="livePart1Score" class="font-heading font-bold text-blue-900 ml-1">0</span>
-            <span class="text-slate-400 text-xs">/60</span>
+            <span class="text-stone-600 font-medium">ด้านที่ 1:</span>
+            <span id="livePart1Score" class="font-heading font-bold text-red-800 ml-1">0</span>
+            <span class="text-stone-500 text-xs">/60</span>
           </div>
           <div>
-            <span class="text-slate-500">ด้านที่ 2:</span>
-            <span id="livePart2Score" class="font-heading font-bold text-emerald-700 ml-1">0</span>
-            <span class="text-slate-400 text-xs">/40</span>
+            <span class="text-stone-600 font-medium">ด้านที่ 2:</span>
+            <span id="livePart2Score" class="font-heading font-bold text-amber-800 ml-1">0</span>
+            <span class="text-stone-500 text-xs">/40</span>
           </div>
-          <div class="px-3 py-1 rounded-lg bg-blue-900 text-white font-heading font-bold">
-            รวม <span id="liveTotalScore">0</span> / 100
+          <div class="px-3.5 py-1 rounded-lg bg-red-800 text-yellow-300 font-heading font-bold shadow-xs">
+            รวม <span id="liveTotalScore" class="text-white">0</span> / 100
           </div>
         </div>
 
         <button
           type="submit"
-          class="w-full md:w-auto px-8 py-3 rounded-xl aru-badge-gold hover:brightness-105 font-heading font-bold text-base shadow-lg transition flex items-center justify-center gap-2 cursor-pointer"
+          class="w-full md:w-auto px-8 py-3 rounded-xl aru-badge-gold hover:brightness-105 font-heading font-bold text-base shadow-lg border-2 border-red-900/20 transition flex items-center justify-center gap-2 cursor-pointer"
         >
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
           </svg>
           บันทึกผลการประเมิน
@@ -364,13 +364,13 @@
 
   <!-- หน้าสรุปผลหลังบันทึกสำเร็จ -->
   <div id="evaluationReceipt" class="hidden aru-card p-6 md:p-10 text-center fade-in">
-    <div class="w-16 h-16 mx-auto rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mb-4">
+    <div class="w-16 h-16 mx-auto rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mb-4">
       <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
       </svg>
     </div>
-    <h2 class="text-2xl font-bold text-slate-900">บันทึกผลการประเมินเรียบร้อยแล้ว</h2>
-    <p class="text-slate-600 mt-1" id="receiptMetaText"></p>
+    <h2 class="text-2xl font-bold text-stone-900">บันทึกผลการประเมินเรียบร้อยแล้ว</h2>
+    <p class="text-stone-600 mt-1" id="receiptMetaText"></p>
 
     <div id="receiptScoreGrid" class="max-w-3xl mx-auto mt-6 text-left"></div>
 
@@ -378,7 +378,7 @@
       <button
         type="button"
         onclick="resetForNextStudent()"
-        class="px-7 py-3 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-heading font-semibold shadow-md transition cursor-pointer"
+        class="px-7 py-3 rounded-xl aru-btn-crimson font-heading font-semibold shadow-md transition cursor-pointer"
       >
         ประเมินนักศึกษาคนถัดไป
       </button>
