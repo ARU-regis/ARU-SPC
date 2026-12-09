@@ -549,10 +549,30 @@
     const prevNotice = document.getElementById('prevEvalNotice');
     const prevText = document.getElementById('prevEvalText');
     if (student.previous_eval_count > 0) {
-      const names = (student.previous_evals || [])
-        .map(p => `${p.evaluator_type ? '[' + p.evaluator_type + '] ' : ''}${p.evaluator_name}`)
-        .join(', ');
-      prevText.textContent = `ประวัติการประเมินในปีการศึกษา ${student.academic_year} (รวมทุกประเภท ${student.previous_eval_count} ครั้ง): ${names}`;
+      const typeOrder = ['อาจารย์นิเทศก์วิชาชีพครู', 'อาจารย์นิเทศก์วิชาเอก', 'ครูพี่เลี้ยง'];
+      const evalList = student.previous_evals || [];
+      const lines = [];
+
+      // เรียงบรรทัดตามลำดับประเภทผู้ประเมิน (แสดงเฉพาะประเภทที่มีข้อมูลแล้ว เลื่อนขึ้นมาชิดบรรทัดที่ 1)
+      typeOrder.forEach(typeName => {
+        const matched = evalList.filter(p => p.evaluator_type === typeName);
+        if (matched.length > 0) {
+          const names = matched.map(p => p.evaluator_name).filter(Boolean).join(', ');
+          lines.push(`<div><span class="font-bold text-red-900">[${escapeHtml(typeName)}]</span> ${escapeHtml(names)}</div>`);
+        }
+      });
+
+      const others = evalList.filter(p => !typeOrder.includes(p.evaluator_type));
+      if (others.length > 0) {
+        const otherText = others
+          .map(p => `${p.evaluator_type ? '[' + p.evaluator_type + '] ' : ''}${p.evaluator_name}`)
+          .join(', ');
+        lines.push(`<div>${escapeHtml(otherText)}</div>`);
+      }
+
+      prevText.innerHTML =
+        `<div class="font-bold text-amber-950">ประวัติการประเมินในปีการศึกษา ${escapeHtml(student.academic_year)} (รวมทุกประเภท ${student.previous_eval_count} ครั้ง)</div>` +
+        lines.join('');
       prevNotice.classList.remove('hidden');
     } else {
       prevNotice.classList.add('hidden');
