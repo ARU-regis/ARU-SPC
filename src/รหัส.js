@@ -47,7 +47,7 @@ function onOpen() {
   try {
     SpreadsheetApp.getUi()
       .createMenu('ระบบประเมิน ARU-SPC')
-      .addItem('สร้าง/ตรวจสอบโครงสร้างชีตฐานข้อมูล', 'setupDatabase')
+      .addItem('สร้าง/ตรวจสอบโครงสร้างฐานข้อมูล', 'setupDatabase')
       .addToUi();
   } catch (e) {
     // ข้ามหากเป็น Standalone Script

@@ -81,7 +81,7 @@
           </select>
         </div>
         <div class="lg:col-span-3">
-          <label class="aru-label text-xs uppercase tracking-wide text-stone-600" for="filterEvaluatorType">แยกตามประเภทผู้ประเมิน (ชีต)</label>
+          <label class="aru-label text-xs uppercase tracking-wide text-stone-600" for="filterEvaluatorType">แยกตามประเภทผู้ประเมิน</label>
           <select id="filterEvaluatorType" onchange="onAdminFilterChange()" class="aru-select font-semibold text-amber-900">
             <option value="">ทุกประเภทผู้ประเมิน</option>
             <option value="อาจารย์นิเทศก์วิชาชีพครู">อาจารย์นิเทศก์วิชาชีพครู</option>
@@ -529,7 +529,7 @@
           <!-- เปลี่ยนการเชื่อมต่อ Google Sheet -->
           <div class="p-5 rounded-2xl bg-amber-50/50 border border-amber-200">
             <h3 class="font-heading font-bold text-stone-900 mb-1">เชื่อมต่อไฟล์ Google Sheet ฐานข้อมูล</h3>
-            <p class="text-xs text-stone-600 mb-3">หากต้องการสลับไปใช้ไฟล์ Google Sheet อื่น สามารถวาง URL หรือ Spreadsheet ID ได้ที่นี่ (ระบบจะสร้างชีต Students, ชีตประเภทผู้ประเมิน, Config ให้อัตโนมัติ)</p>
+            <p class="text-xs text-stone-600 mb-3">หากต้องการสลับไปใช้ไฟล์ Google Sheet อื่น สามารถวาง URL หรือ Spreadsheet ID ได้ที่นี่ (ระบบจะสร้างตาราง Students, ตารางประเภทผู้ประเมิน, Config ให้อัตโนมัติ)</p>
             <form onsubmit="handleUpdateSpreadsheet(event)" class="space-y-3">
               <div>
                 <label class="aru-label text-xs" for="spreadsheetIdInput">Google Sheet URL หรือ Spreadsheet ID</label>

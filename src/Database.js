@@ -828,7 +828,7 @@ function submitEvaluation(payload) {
 
     return {
       success: true,
-      message: 'บันทึกผลการประเมินลงชีต "' + targetSheetName + '" เรียบร้อยแล้ว',
+      message: 'บันทึกข้อมูลเข้าระบบ (' + targetSheetName + ') เรียบร้อยแล้ว',
       receipt: {
         eval_id: evalId,
         timestamp: timestampStr,

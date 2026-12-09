@@ -764,7 +764,7 @@
       certified: true
     };
 
-    setLoading(true, `กำลังบันทึกผลการประเมินลงชีต "${evaluatorType}"...`);
+    setLoading(true, `กำลังบันทึกข้อมูลเข้าระบบ (${evaluatorType})...`);
     try {
       const res = await runServer('submitEvaluation', payload);
       setLoading(false);
@@ -796,7 +796,14 @@
     const grid = document.getElementById('receiptScoreGrid');
     const s = receipt.scores_summary;
 
-    meta.textContent = `รหัสอ้างอิง: ${receipt.eval_id} | บันทึกเมื่อ: ${receipt.timestamp} | ชีตที่บันทึก: ${receipt.sheet_name || receipt.evaluator_type}`;
+    const titleEl = document.getElementById('receiptTitle');
+    const typeLabel = receipt.evaluator_type || receipt.sheet_name || '';
+    if (titleEl) {
+      titleEl.textContent = typeLabel
+        ? `บันทึกข้อมูลเข้าระบบ (${typeLabel}) เรียบร้อยแล้ว`
+        : 'บันทึกข้อมูลเข้าระบบเรียบร้อยแล้ว';
+    }
+    meta.textContent = `รหัสอ้างอิง: ${receipt.eval_id} | บันทึกเมื่อ: ${receipt.timestamp}`;
     grid.innerHTML = `
       <div class="p-5 rounded-2xl bg-amber-50/50 border border-amber-200 space-y-4">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
@@ -1469,7 +1476,7 @@
     const ok = await Swal.fire({
       icon: 'warning',
       title: 'ยืนยันลบผลการประเมิน?',
-      text: `ต้องการลบรายการประเมินรหัส ${evalId}${sheetName ? ' (ชีต: ' + sheetName + ')' : ''} ใช่หรือไม่? (ไม่สามารถกู้คืนได้)`,
+      text: `ต้องการลบรายการประเมินรหัส ${evalId}${sheetName ? ' (' + sheetName + ')' : ''} ใช่หรือไม่? (ไม่สามารถกู้คืนได้)`,
       showCancelButton: true,
       confirmButtonText: 'ลบรายการ',
       cancelButtonText: 'ยกเลิก',

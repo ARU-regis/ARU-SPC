@@ -613,7 +613,7 @@ function deleteEvaluationRecord(token, evalId, preferredSheetName) {
       for (var i = ids.length - 1; i >= 0; i--) {
         if (String(ids[i][0]).trim() === targetId) {
           sheet.deleteRow(i + 2);
-          return { success: true, message: 'ลบรายการประเมินจากชีต "' + sheet.getName() + '" เรียบร้อยแล้ว' };
+          return { success: true, message: 'ลบรายการประเมิน (' + sheet.getName() + ') เรียบร้อยแล้ว' };
         }
       }
     }
