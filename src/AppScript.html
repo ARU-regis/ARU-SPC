@@ -537,6 +537,10 @@
         return;
       }
 
+      // ล้างเลขบัตรประจำตัวประชาชนออกจากช่องกรอกทันทีเมื่อค้นหาพบ เพื่อความปลอดภัยของข้อมูลส่วนบุคคล
+      nidInput.value = '';
+      nidInput.dispatchEvent(new Event('input'));
+
       AppState.matchedStudentRecords = res.records || [res.student];
       renderStudentSelector(AppState.matchedStudentRecords);
       displaySelectedStudent(AppState.matchedStudentRecords[0], true);
@@ -575,7 +579,6 @@
     AppState.selectedStudent = student;
     document.getElementById('stDisplayName').textContent = student.display_name || student.full_name || '-';
     document.getElementById('stStudentId').textContent = student.student_id || '-';
-    document.getElementById('stNationalId').textContent = student.masked_national_id || maskNationalIdClient(student.national_id);
     document.getElementById('stMajor').textContent = student.major || '-';
     document.getElementById('stSection').textContent = student.section || '-';
     document.getElementById('stFaculty').textContent = student.faculty || '-';
