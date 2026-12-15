@@ -579,6 +579,7 @@
     AppState.selectedStudent = student;
     document.getElementById('stDisplayName').textContent = student.display_name || student.full_name || '-';
     document.getElementById('stStudentId').textContent = student.student_id || '-';
+    document.getElementById('stNationalId').textContent = student.masked_national_id || 'X-XXXX-XXXXX-XX-X';
     document.getElementById('stMajor').textContent = student.major || '-';
     document.getElementById('stSection').textContent = student.section || '-';
     document.getElementById('stFaculty').textContent = student.faculty || '-';
@@ -788,7 +789,6 @@
     const payload = {
       academic_year: AppState.selectedStudent.academic_year,
       student_ref: AppState.selectedStudent.student_ref || '',
-      national_id: AppState.selectedStudent.national_id || '',
       evaluator_type: evaluatorType,
       evaluator_prefix: getSelectedEvaluatorPrefix(),
       evaluator_name: document.getElementById('evaluatorName').value.trim(),
