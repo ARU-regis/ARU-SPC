@@ -3,8 +3,8 @@
 ระบบการประเมินสมรรถนะทางวิชาชีพครู ด้านการปฏิบัติงานและการปฏิบัติตน ตามมาตรฐานวิชาชีพครู มหาวิทยาลัยราชภัฏพระนครศรีอยุธยา (พัฒนาบน Google Apps Script + Google Sheets)
 
 ## ลิงก์เข้าใช้งาน
-- **หน้าเว็บหลัก (GitHub Pages):** https://watercomsci-source.github.io/ARU-SPC/
-- **หน้า Admin (GitHub Pages):** https://watercomsci-source.github.io/ARU-SPC/?page=admin
+- **หน้าเว็บหลัก (GitHub Pages):** https://aru-regis.github.io/ARU-SPC/
+- **หน้า Admin (GitHub Pages):** https://aru-regis.github.io/ARU-SPC/?page=admin
 - **หน้าสำหรับผู้ประเมิน (Apps Script Direct):** https://script.google.com/macros/s/AKfycbyYE-c5J4O_5pinqjmAgRVe19AfXWdPSx8cWyYO5L8bs94X8mmrw2-uxcFZFLXHmb1v/exec
 - **หน้าสำหรับผู้ดูแลระบบ (Apps Script Direct):** https://script.google.com/macros/s/AKfycbyYE-c5J4O_5pinqjmAgRVe19AfXWdPSx8cWyYO5L8bs94X8mmrw2-uxcFZFLXHmb1v/exec?page=admin
 
