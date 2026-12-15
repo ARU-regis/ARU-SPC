@@ -134,11 +134,17 @@
   // =========================================================================
   // 2. State ของแอปพลิเคชัน
   // =========================================================================
+  const ADMIN_SESSION_MAX_MS = 30 * 60 * 1000; // 30 นาที
+
   const AppState = {
     currentView: window.INITIAL_PAGE || 'eval',
     matchedStudentRecords: [],
     selectedStudent: null,
     adminToken: sessionStorage.getItem('ARU_SPC_ADMIN_TOKEN') || '',
+    adminExpiresAt: Number(sessionStorage.getItem('ARU_SPC_ADMIN_EXPIRES_AT')) || 0,
+    adminSessionInterval: null,
+    adminWarnedTwoMin: false,
+    revealFullNationalId: false,
     adminData: null,
     pendingUploadRows: []
   };
@@ -180,6 +186,19 @@
     return `${d.slice(0, 1)}-${d.slice(1, 5)}-${d.slice(5, 10)}-${d.slice(10, 12)}-${d.slice(12, 13)}`;
   }
 
+  function maskNationalIdClient(digits) {
+    const d = String(digits || '').replace(/\D/g, '');
+    if (d.length !== 13) return d ? 'X-XXXX-XXXXX-XX-X' : '-';
+    return `${d.slice(0, 1)}-XXXX-XXXXX-${d.slice(10, 12)}-${d.slice(12, 13)}`;
+  }
+
+  function getAdminDisplayNationalId(plainId, maskedId) {
+    if (AppState.revealFullNationalId) {
+      return plainId ? String(plainId) : (maskedId || '-');
+    }
+    return maskedId || maskNationalIdClient(plainId);
+  }
+
   // =========================================================================
   // 4. การเริ่มต้นระบบและการสลับหน้า (Evaluator <-> Admin)
   // =========================================================================
@@ -193,6 +212,18 @@
     const thaiYear = new Date().getFullYear() + 543;
     const uploadYearInput = document.getElementById('uploadDefaultYear');
     if (uploadYearInput) uploadYearInput.value = String(thaiYear);
+
+    // ตรวจสอบการหมดอายุเซสชัน Admin ทันทีเมื่อกลับมาเปิดแท็บหรือโฟกัสหน้าต่าง
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && AppState.adminToken) {
+        checkAdminSessionTick();
+      }
+    });
+    window.addEventListener('focus', () => {
+      if (AppState.adminToken) {
+        checkAdminSessionTick();
+      }
+    });
 
     switchMainView(AppState.currentView);
   });
@@ -213,7 +244,11 @@
       btnEval.classList.add('bg-white/15', 'hover:bg-white/25', 'text-white', 'border', 'border-white/25');
 
       if (AppState.adminToken) {
-        showAdminDashboardPanel();
+        if (AppState.adminExpiresAt && Date.now() >= AppState.adminExpiresAt) {
+          forceAdminSessionExpiredLogout('หมดเวลาการใช้งานระบบผู้ดูแลระบบ (เกิน 30 นาที) กรุณาเข้าสู่ระบบใหม่');
+        } else {
+          showAdminDashboardPanel();
+        }
       } else {
         showAdminLoginPanel();
       }
@@ -540,7 +575,7 @@
     AppState.selectedStudent = student;
     document.getElementById('stDisplayName').textContent = student.display_name || student.full_name || '-';
     document.getElementById('stStudentId').textContent = student.student_id || '-';
-    document.getElementById('stNationalId').textContent = formatThaiCitizenId(student.national_id);
+    document.getElementById('stNationalId').textContent = student.masked_national_id || maskNationalIdClient(student.national_id);
     document.getElementById('stMajor').textContent = student.major || '-';
     document.getElementById('stSection').textContent = student.section || '-';
     document.getElementById('stFaculty').textContent = student.faculty || '-';
@@ -749,7 +784,8 @@
 
     const payload = {
       academic_year: AppState.selectedStudent.academic_year,
-      national_id: AppState.selectedStudent.national_id,
+      student_ref: AppState.selectedStudent.student_ref || '',
+      national_id: AppState.selectedStudent.national_id || '',
       evaluator_type: evaluatorType,
       evaluator_prefix: getSelectedEvaluatorPrefix(),
       evaluator_name: document.getElementById('evaluatorName').value.trim(),
@@ -850,9 +886,155 @@
   }
 
   // =========================================================================
-  // 7. ระบบผู้ดูแลระบบ (Admin) — Login, Dashboard, Filter, Tabs
+  // 7. ระบบผู้ดูแลระบบ (Admin) — Login, Session 30 นาที, Dashboard, Filter, Tabs
   // =========================================================================
+  function clearSensitiveAdminDom() {
+    AppState.adminData = null;
+    AppState.revealFullNationalId = false;
+    updateNationalIdToggleBtnUi();
+    const tbodyIds = ['evalsTableBody', 'studentSummaryTableBody', 'studentsManageTableBody', 'reportTableBody'];
+    tbodyIds.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = '';
+    });
+    const modal = document.getElementById('evalDetailModal');
+    if (modal) modal.classList.add('hidden');
+    const modalContent = document.getElementById('modalEvalContent');
+    if (modalContent) modalContent.innerHTML = '';
+  }
+
+  function stopAdminSessionTimer() {
+    if (AppState.adminSessionInterval) {
+      clearInterval(AppState.adminSessionInterval);
+      AppState.adminSessionInterval = null;
+    }
+  }
+
+  function startAdminSessionTimer(expiresAtMs) {
+    stopAdminSessionTimer();
+    const targetExp = Number(expiresAtMs) || (Date.now() + ADMIN_SESSION_MAX_MS);
+    AppState.adminExpiresAt = targetExp;
+    AppState.adminWarnedTwoMin = false;
+    sessionStorage.setItem('ARU_SPC_ADMIN_EXPIRES_AT', String(targetExp));
+
+    checkAdminSessionTick();
+    AppState.adminSessionInterval = setInterval(checkAdminSessionTick, 1000);
+  }
+
+  function checkAdminSessionTick() {
+    if (!AppState.adminToken) {
+      stopAdminSessionTimer();
+      return;
+    }
+    const exp = Number(AppState.adminExpiresAt) || 0;
+    if (!exp) return;
+
+    const remainingMs = exp - Date.now();
+    if (remainingMs <= 0) {
+      forceAdminSessionExpiredLogout('หมดเวลาการใช้งานระบบผู้ดูแลระบบ (เกิน 30 นาที) ระบบได้ออกจากระบบโดยอัตโนมัติเพื่อความปลอดภัย');
+      return;
+    }
+
+    const totalSec = Math.ceil(remainingMs / 1000);
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    const text = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+    const countdownEl = document.getElementById('adminSessionCountdown');
+    const badgeEl = document.getElementById('adminSessionTimerBadge');
+    if (countdownEl) countdownEl.textContent = text;
+    if (badgeEl) {
+      badgeEl.classList.remove('bg-amber-50', 'border-amber-300', 'text-red-950', 'bg-orange-100', 'border-orange-400', 'text-orange-950', 'bg-red-100', 'border-red-500', 'text-red-900', 'animate-pulse');
+      if (totalSec <= 120) {
+        badgeEl.classList.add('bg-red-100', 'border-red-500', 'text-red-900', 'animate-pulse');
+      } else if (totalSec <= 300) {
+        badgeEl.classList.add('bg-orange-100', 'border-orange-400', 'text-orange-950');
+      } else {
+        badgeEl.classList.add('bg-amber-50', 'border-amber-300', 'text-red-950');
+      }
+    }
+
+    if (totalSec <= 120 && !AppState.adminWarnedTwoMin && AppState.currentView === 'admin') {
+      AppState.adminWarnedTwoMin = true;
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'warning',
+        title: 'เหลือเวลาใช้งานผู้ดูแลระบบไม่ถึง 2 นาที',
+        text: 'เมื่อครบ 30 นาที ระบบจะออกจากระบบโดยอัตโนมัติ',
+        showConfirmButton: false,
+        timer: 6000
+      });
+    }
+  }
+
+  function forceAdminSessionExpiredLogout(customMsg) {
+    const token = AppState.adminToken;
+    stopAdminSessionTimer();
+    AppState.adminToken = '';
+    AppState.adminExpiresAt = 0;
+    AppState.adminWarnedTwoMin = false;
+    sessionStorage.removeItem('ARU_SPC_ADMIN_TOKEN');
+    sessionStorage.removeItem('ARU_SPC_ADMIN_EXPIRES_AT');
+    clearSensitiveAdminDom();
+    showAdminLoginPanel();
+
+    if (token) {
+      try { runServer('logoutAdmin', token).catch(() => {}); } catch (e) {}
+    }
+
+    Swal.fire({
+      icon: 'warning',
+      title: 'ออกจากระบบอัตโนมัติ (เกิน 30 นาที)',
+      text: customMsg || 'เซสชันผู้ดูแลระบบหมดอายุแล้ว กรุณาเข้าสู่ระบบใหม่อีกครั้ง',
+      confirmButtonText: 'ตกลง'
+    });
+  }
+
+  function updateNationalIdToggleBtnUi() {
+    const lbl = document.getElementById('toggleNationalIdText');
+    const btn = document.getElementById('toggleNationalIdBtn');
+    if (lbl) {
+      lbl.textContent = AppState.revealFullNationalId ? 'ซ่อนเลขบัตรฯ' : 'แสดงเลขบัตรฯ เต็ม';
+    }
+    if (btn) {
+      btn.classList.toggle('bg-red-50', AppState.revealFullNationalId);
+      btn.classList.toggle('border-red-400', AppState.revealFullNationalId);
+      btn.classList.toggle('text-red-900', AppState.revealFullNationalId);
+      btn.classList.toggle('bg-white', !AppState.revealFullNationalId);
+      btn.classList.toggle('border-stone-300', !AppState.revealFullNationalId);
+      btn.classList.toggle('text-stone-800', !AppState.revealFullNationalId);
+    }
+  }
+
+  function toggleAdminNationalIdVisibility() {
+    AppState.revealFullNationalId = !AppState.revealFullNationalId;
+    updateNationalIdToggleBtnUi();
+    if (AppState.adminData) {
+      renderEvalsTable(AppState.adminData.evaluations);
+      renderReportTable(AppState.adminData.reportRows);
+      renderStudentSummaryTable(AppState.adminData.studentSummaries);
+      renderStudentsManageTable(AppState.adminData.studentSummaries);
+    }
+  }
+
+  function renderSecurityStatus(securityStats) {
+    const el = document.getElementById('securityEncryptionStatus');
+    if (!el || !securityStats) return;
+    if (securityStats.total === 0) {
+      el.textContent = 'สถานะ: พร้อมใช้งานระบบเข้ารหัสเลขบัตรประชาชนอัตโนมัติ (ยังไม่มีข้อมูลในฐานข้อมูล)';
+      el.className = 'text-xs sm:text-sm font-semibold text-emerald-900 mt-1';
+    } else if (securityStats.allEncrypted) {
+      el.textContent = `สถานะ: เข้ารหัสเลขบัตรประชาชนครบ 100% แล้ว (${securityStats.encrypted.toLocaleString()} / ${securityStats.total.toLocaleString()} รายการ) — ปลอดภัยจากการนำไฟล์ฐานข้อมูลออกไปภายนอก`;
+      el.className = 'text-xs sm:text-sm font-semibold text-emerald-900 mt-1';
+    } else {
+      el.textContent = `พบข้อมูลเดิมที่ยังไม่เข้ารหัส ${securityStats.unencrypted.toLocaleString()} รายการ (เข้ารหัสแล้ว ${securityStats.encrypted.toLocaleString()} / ${securityStats.total.toLocaleString()}) กรุณากดปุ่มด้านขวาเพื่อเข้ารหัสทันที`;
+      el.className = 'text-xs sm:text-sm font-semibold text-red-800 mt-1';
+    }
+  }
+
   function showAdminLoginPanel() {
+    stopAdminSessionTimer();
     document.getElementById('adminLoginCard').classList.remove('hidden');
     document.getElementById('adminDashboardPanel').classList.add('hidden');
   }
@@ -860,6 +1042,9 @@
   function showAdminDashboardPanel() {
     document.getElementById('adminLoginCard').classList.add('hidden');
     document.getElementById('adminDashboardPanel').classList.remove('hidden');
+    if (AppState.adminExpiresAt) {
+      startAdminSessionTimer(AppState.adminExpiresAt);
+    }
     loadAdminDashboard();
   }
 
@@ -880,8 +1065,12 @@
       }
 
       AppState.adminToken = res.token;
+      const expiresAt = res.expiresAt || (Date.now() + ADMIN_SESSION_MAX_MS);
+      AppState.adminExpiresAt = expiresAt;
       sessionStorage.setItem('ARU_SPC_ADMIN_TOKEN', res.token);
+      sessionStorage.setItem('ARU_SPC_ADMIN_EXPIRES_AT', String(expiresAt));
       passInput.value = '';
+      startAdminSessionTimer(expiresAt);
       showAdminDashboardPanel();
     } catch (err) {
       setLoading(false);
@@ -891,8 +1080,13 @@
 
   async function handleAdminLogout() {
     const token = AppState.adminToken;
+    stopAdminSessionTimer();
     AppState.adminToken = '';
+    AppState.adminExpiresAt = 0;
+    AppState.adminWarnedTwoMin = false;
     sessionStorage.removeItem('ARU_SPC_ADMIN_TOKEN');
+    sessionStorage.removeItem('ARU_SPC_ADMIN_EXPIRES_AT');
+    clearSensitiveAdminDom();
     showAdminLoginPanel();
     if (token) {
       try { await runServer('logoutAdmin', token); } catch (e) {}
@@ -943,17 +1137,22 @@
 
       if (!res || !res.success) {
         if (res && res.unauthorized) {
-          AppState.adminToken = '';
-          sessionStorage.removeItem('ARU_SPC_ADMIN_TOKEN');
-          showAdminLoginPanel();
-          Swal.fire({ icon: 'info', title: 'เซสชันหมดอายุ', text: 'กรุณาเข้าสู่ระบบผู้ดูแลระบบใหม่อีกครั้ง' });
+          forceAdminSessionExpiredLogout(res.message);
           return;
         }
         Swal.fire({ icon: 'error', title: 'โหลดข้อมูลไม่สำเร็จ', text: (res && res.message) || 'เกิดข้อผิดพลาด' });
         return;
       }
 
+      if (res.sessionInfo && res.sessionInfo.expiresAt) {
+        // ซิงก์เวลาหมดอายุให้ตรงกับเซิร์ฟเวอร์ (จำกัดไม่เกิน 30 นาที)
+        if (!AppState.adminExpiresAt || Math.abs(AppState.adminExpiresAt - res.sessionInfo.expiresAt) > 5000) {
+          startAdminSessionTimer(res.sessionInfo.expiresAt);
+        }
+      }
+
       AppState.adminData = res;
+      renderSecurityStatus(res.securityStats);
       renderAdminFilters(res.filters, filters);
       renderAdminKPIs(res.summary, res.spreadsheetInfo);
       renderEvalsTable(res.evaluations);
@@ -1029,7 +1228,7 @@
         <td class="font-semibold text-red-900">${escapeHtml(e.student_id)}</td>
         <td>
           <div class="font-semibold text-stone-900">${escapeHtml(e.student_name)}</div>
-          <div class="text-[11px] text-stone-500">${escapeHtml(e.national_id)}</div>
+          <div class="text-[11px] font-mono text-stone-500">${escapeHtml(getAdminDisplayNationalId(e.national_id, e.masked_national_id))}</div>
         </td>
         <td>${escapeHtml(e.major)}</td>
         <td>${getEvaluatorTypeBadgeHtml(e.evaluator_type)}</td>
@@ -1077,7 +1276,7 @@
           <td class="text-center text-stone-500">${idx + 1}</td>
           <td>${escapeHtml(st.academic_year)}</td>
           <td class="font-semibold text-red-900">${escapeHtml(st.student_id)}</td>
-          <td class="text-stone-700">${escapeHtml(st.national_id)}</td>
+          <td class="text-stone-700 font-mono text-xs">${escapeHtml(getAdminDisplayNationalId(st.national_id, st.masked_national_id))}</td>
           <td class="font-semibold text-stone-900">${escapeHtml((st.prefix ? st.prefix + ' ' : '') + (st.first_name || ''))}</td>
           <td class="font-semibold text-stone-900">${escapeHtml(st.last_name || '')}</td>
           <td>${escapeHtml(st.major)}</td>
@@ -1113,7 +1312,7 @@
       <tr>
         <td class="text-center"><span class="px-2 py-0.5 rounded bg-amber-100 text-red-950 text-xs font-semibold">${escapeHtml(st.academic_year)}</span></td>
         <td class="font-semibold text-red-900">${escapeHtml(st.student_id)}</td>
-        <td class="text-stone-700">${escapeHtml(st.national_id)}</td>
+        <td class="text-stone-700 font-mono text-xs">${escapeHtml(getAdminDisplayNationalId(st.national_id, st.masked_national_id))}</td>
         <td>${escapeHtml(st.prefix || '')}</td>
         <td class="font-semibold text-stone-900">${escapeHtml(st.first_name || '')}</td>
         <td class="font-semibold text-stone-900">${escapeHtml(st.last_name || '')}</td>
@@ -1125,7 +1324,7 @@
             : '<span class="text-xs text-stone-500">ยังไม่ประเมิน</span>'}
         </td>
         <td class="text-center">
-          <button type="button" onclick="confirmDeleteStudent('${escapeHtml(st.academic_year)}', '${escapeHtml(st.national_id)}', '${escapeHtml(st.display_name)}')" class="px-2 py-1 rounded bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold cursor-pointer">ลบ</button>
+          <button type="button" onclick="confirmDeleteStudent('${escapeHtml(st.academic_year)}', '${escapeHtml(st.student_ref || st.national_id)}', '${escapeHtml(st.display_name)}')" class="px-2 py-1 rounded bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold cursor-pointer">ลบ</button>
         </td>
       </tr>
     `).join('');
@@ -1180,7 +1379,7 @@
           <div class="font-heading font-bold text-red-950 border-b border-amber-200 pb-1.5 mb-2">ข้อมูลนักศึกษา</div>
           <div><span class="text-stone-600">ชื่อ-นามสกุล:</span> <strong>${escapeHtml(e.student_name)}</strong></div>
           <div><span class="text-stone-600">รหัสนักศึกษา:</span> ${escapeHtml(e.student_id)}</div>
-          <div><span class="text-stone-600">เลขบัตรประชาชน:</span> ${escapeHtml(formatThaiCitizenId(e.national_id))}</div>
+          <div><span class="text-stone-600">เลขบัตรประชาชน:</span> <span class="font-mono">${escapeHtml(AppState.revealFullNationalId ? formatThaiCitizenId(e.national_id) : (e.masked_national_id || maskNationalIdClient(e.national_id)))}</span></div>
           <div><span class="text-stone-600">สาขาวิชา / คณะ:</span> ${escapeHtml(e.major)} / ${escapeHtml(e.faculty)}</div>
           <div><span class="text-stone-600">ปีการศึกษา:</span> <strong>${escapeHtml(e.academic_year)}</strong></div>
         </div>
@@ -1390,6 +1589,10 @@
       setLoading(false);
 
       if (!res || !res.success) {
+        if (res && res.unauthorized) {
+          forceAdminSessionExpiredLogout(res.message);
+          return;
+        }
         Swal.fire({ icon: 'error', title: 'อัพโหลดไม่สำเร็จ', text: (res && res.message) || 'เกิดข้อผิดพลาด' });
         return;
       }
@@ -1463,6 +1666,8 @@
       setLoading(false);
       if (res && res.success) {
         loadAdminDashboard();
+      } else if (res && res.unauthorized) {
+        forceAdminSessionExpiredLogout(res.message);
       } else {
         Swal.fire({ icon: 'error', title: 'ลบไม่สำเร็จ', text: (res && res.message) || 'เกิดข้อผิดพลาด' });
       }
@@ -1490,6 +1695,8 @@
       setLoading(false);
       if (res && res.success) {
         loadAdminDashboard();
+      } else if (res && res.unauthorized) {
+        forceAdminSessionExpiredLogout(res.message);
       } else {
         Swal.fire({ icon: 'error', title: 'ลบไม่สำเร็จ', text: (res && res.message) || 'เกิดข้อผิดพลาด' });
       }
@@ -1589,7 +1796,7 @@
     tbody.innerHTML = rows.map((r, idx) => `
       <tr>
         <td class="text-center text-stone-500 border-r border-amber-200">${idx + 1}</td>
-        <td class="text-stone-800 font-mono text-xs border-r border-amber-200">${escapeHtml(r.national_id)}</td>
+        <td class="text-stone-800 font-mono text-xs border-r border-amber-200">${escapeHtml(getAdminDisplayNationalId(r.national_id, r.masked_national_id))}</td>
         <td class="font-semibold text-stone-900 border-r border-amber-200">${escapeHtml(r.display_name)}</td>
         <td class="border-r border-amber-200">${escapeHtml(r.major)}</td>
         <td class="text-center font-bold text-red-800 border-r border-amber-200" title="${escapeHtml(r.relation_text || '')}">${r.relation_code ? r.relation_code : '<span class="text-stone-300">-</span>'}</td>
@@ -1774,6 +1981,8 @@
       if (res && res.success) {
         event.target.reset();
         Swal.fire({ icon: 'success', title: 'สำเร็จ', text: res.message });
+      } else if (res && res.unauthorized) {
+        forceAdminSessionExpiredLogout(res.message);
       } else {
         Swal.fire({ icon: 'error', title: 'ไม่สำเร็จ', text: (res && res.message) || 'เกิดข้อผิดพลาด' });
       }
@@ -1796,8 +2005,29 @@
         document.getElementById('spreadsheetIdInput').value = '';
         Swal.fire({ icon: 'success', title: 'เชื่อมต่อสำเร็จ', text: res.message });
         loadAdminDashboard();
+      } else if (res && res.unauthorized) {
+        forceAdminSessionExpiredLogout(res.message);
       } else {
         Swal.fire({ icon: 'error', title: 'เชื่อมต่อไม่สำเร็จ', text: (res && res.message) || 'เกิดข้อผิดพลาด' });
+      }
+    } catch (err) {
+      setLoading(false);
+      Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: err.message });
+    }
+  }
+
+  async function handleMigrateEncryptNationalIds() {
+    setLoading(true, 'กำลังตรวจสอบและเข้ารหัสเลขบัตรประจำตัวประชาชนในฐานข้อมูล...');
+    try {
+      const res = await runServer('migrateEncryptAllNationalIds', AppState.adminToken);
+      setLoading(false);
+      if (res && res.success) {
+        renderSecurityStatus(res.securityStats);
+        Swal.fire({ icon: 'success', title: 'เข้ารหัสข้อมูลเรียบร้อยแล้ว', text: res.message });
+      } else if (res && res.unauthorized) {
+        forceAdminSessionExpiredLogout(res.message);
+      } else {
+        Swal.fire({ icon: 'error', title: 'ไม่สำเร็จ', text: (res && res.message) || 'เกิดข้อผิดพลาด' });
       }
     } catch (err) {
       setLoading(false);

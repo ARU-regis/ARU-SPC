@@ -140,6 +140,337 @@ function normalizeNationalId(val) {
   return String(val === null || val === undefined ? '' : val).replace(/\D/g, '').trim();
 }
 
+// =========================================================================
+// ระบบเข้ารหัสเลขบัตรประจำตัวประชาชน (Authenticated HMAC-SHA256-CTR)
+// กุญแจลับถูกเก็บแยกไว้ใน ScriptProperties เท่านั้น (ไม่เก็บใน Google Sheet)
+// =========================================================================
+var NID_ENC_PREFIX = 'ENC1:';
+var NID_KEY_PROP = 'NID_ENCRYPTION_KEY';
+var _nidKeyPairCache = {};
+var _nidDecryptCache = {};
+var _nidIvSeq = 0;
+
+function bytesToHex_(bytes) {
+  var out = [];
+  for (var i = 0; i < bytes.length; i++) {
+    var b = bytes[i] < 0 ? bytes[i] + 256 : (bytes[i] & 0xff);
+    out.push(('0' + b.toString(16)).slice(-2));
+  }
+  return out.join('');
+}
+
+function hexToBytes_(hex) {
+  if (!hex || hex.length % 2 !== 0 || !/^[0-9a-fA-F]+$/.test(hex)) {
+    return null;
+  }
+  var out = [];
+  for (var i = 0; i < hex.length; i += 2) {
+    out.push(parseInt(hex.slice(i, i + 2), 16));
+  }
+  return out;
+}
+
+function hmacSha256Bytes_(messageStr, keyStr) {
+  if (typeof Utilities !== 'undefined' && Utilities.computeHmacSha256Signature) {
+    return Utilities.computeHmacSha256Signature(String(messageStr), String(keyStr));
+  }
+  // Fallback สำหรับ Node.js Unit Test
+  var nodeCrypto = require('crypto');
+  var buf = nodeCrypto.createHmac('sha256', String(keyStr)).update(String(messageStr), 'utf8').digest();
+  return Array.prototype.slice.call(buf);
+}
+
+function sha256Hex_(messageStr) {
+  if (typeof Utilities !== 'undefined' && Utilities.computeDigest) {
+    return bytesToHex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(messageStr)));
+  }
+  var nodeCrypto = require('crypto');
+  return nodeCrypto.createHash('sha256').update(String(messageStr), 'utf8').digest('hex');
+}
+
+function randomTokenSeed_() {
+  _nidIvSeq++;
+  var uid = (typeof Utilities !== 'undefined' && Utilities.getUuid)
+    ? Utilities.getUuid()
+    : (require('crypto').randomBytes(16).toString('hex'));
+  return uid + '|' + new Date().getTime() + '|' + Math.random() + '|' + _nidIvSeq;
+}
+
+/**
+ * เปรียบเทียบสตริงแบบ Constant-time ป้องกัน Timing Attack
+ */
+function constantTimeEqual_(a, b) {
+  var sa = String(a === null || a === undefined ? '' : a);
+  var sb = String(b === null || b === undefined ? '' : b);
+  var diff = sa.length ^ sb.length;
+  var len = Math.max(sa.length, sb.length);
+  for (var i = 0; i < len; i++) {
+    var ca = i < sa.length ? sa.charCodeAt(i) : 0;
+    var cb = i < sb.length ? sb.charCodeAt(i) : 0;
+    diff |= (ca ^ cb);
+  }
+  return diff === 0;
+}
+
+/**
+ * ดึงหรือสร้าง Master Key 256-bit (เก็บแยกใน ScriptProperties เท่านั้น ไม่อยู่ใน Google Sheet)
+ */
+function getOrCreateMasterKey_(masterKeyOverride) {
+  if (masterKeyOverride) return String(masterKeyOverride);
+  if (typeof PropertiesService !== 'undefined' && PropertiesService.getScriptProperties) {
+    var props = PropertiesService.getScriptProperties();
+    var existing = props.getProperty(NID_KEY_PROP);
+    if (existing && existing.length >= 32) {
+      return existing;
+    }
+    var newKey = sha256Hex_(randomTokenSeed_() + '|' + randomTokenSeed_());
+    props.setProperty(NID_KEY_PROP, newKey);
+    return newKey;
+  }
+  return 'TEST_LOCAL_FALLBACK_MASTER_KEY_256BIT_ONLY_FOR_UNIT_TEST';
+}
+
+function getDerivedNidKeys_(masterKeyOverride) {
+  var masterKey = getOrCreateMasterKey_(masterKeyOverride);
+  if (_nidKeyPairCache[masterKey]) {
+    return _nidKeyPairCache[masterKey];
+  }
+  var pair = {
+    encKey: bytesToHex_(hmacSha256Bytes_('ARU-SPC-NID-ENC-V1', masterKey)),
+    macKey: bytesToHex_(hmacSha256Bytes_('ARU-SPC-NID-MAC-V1', masterKey))
+  };
+  _nidKeyPairCache[masterKey] = pair;
+  return pair;
+}
+
+/**
+ * ตรวจสอบว่าค่าที่เก็บอยู่ในฐานข้อมูลถูกเข้ารหัสแล้วหรือไม่
+ */
+function isEncryptedNationalId(val) {
+  return typeof val === 'string' && val.trim().indexOf(NID_ENC_PREFIX) === 0;
+}
+
+/**
+ * เข้ารหัสเลขบัตรประจำตัวประชาชนด้วย Authenticated HMAC-SHA256-CTR (สุ่ม IV ทุกครั้ง + MAC 128-bit)
+ * รูปแบบผลลัพธ์: ENC1:<ivHex>:<cipherHex>:<tagHex>
+ */
+function encryptNationalId(plainNationalId, masterKeyOverride) {
+  var raw = String(plainNationalId === null || plainNationalId === undefined ? '' : plainNationalId).trim();
+  if (!raw) return '';
+  if (isEncryptedNationalId(raw)) {
+    // หากส่งค่าที่เข้ารหัสอยู่แล้วเข้ามา ให้ถอดรหัสก่อนเพื่อความถูกต้อง
+    var decoded = decryptNationalId(raw, masterKeyOverride);
+    if (!decoded) return raw;
+    raw = decoded;
+  }
+  var clean = normalizeNationalId(raw);
+  if (!clean) return '';
+
+  var keys = getDerivedNidKeys_(masterKeyOverride);
+  var ivHex = sha256Hex_(randomTokenSeed_()).slice(0, 24); // 96-bit random IV
+  var ptBytes = [];
+  for (var i = 0; i < clean.length; i++) {
+    ptBytes.push(clean.charCodeAt(i) & 0xff);
+  }
+
+  var ctBytes = [];
+  var blockIdx = 0;
+  var offset = 0;
+  while (offset < ptBytes.length) {
+    var ks = hmacSha256Bytes_(ivHex + ':' + blockIdx, keys.encKey);
+    for (var j = 0; j < ks.length && offset < ptBytes.length; j++, offset++) {
+      ctBytes.push((ptBytes[offset] & 0xff) ^ (ks[j] & 0xff));
+    }
+    blockIdx++;
+  }
+
+  var ctHex = bytesToHex_(ctBytes);
+  var tagHex = bytesToHex_(hmacSha256Bytes_('ENC1:' + ivHex + ':' + ctHex, keys.macKey)).slice(0, 32);
+  return NID_ENC_PREFIX + ivHex + ':' + ctHex + ':' + tagHex;
+}
+
+/**
+ * ถอดรหัสเลขบัตรประจำตัวประชาชน (ตรวจสอบ MAC ป้องกันการปลอมแปลง และรองรับข้อมูลเดิมที่ยังไม่เข้ารหัส)
+ */
+function decryptNationalId(storedVal, masterKeyOverride) {
+  var raw = String(storedVal === null || storedVal === undefined ? '' : storedVal).trim();
+  if (!raw) return '';
+  if (!isEncryptedNationalId(raw)) {
+    return normalizeNationalId(raw);
+  }
+
+  var cacheKey = (masterKeyOverride ? String(masterKeyOverride).slice(0, 8) + '|' : '') + raw;
+  if (_nidDecryptCache[cacheKey] !== undefined) {
+    return _nidDecryptCache[cacheKey];
+  }
+
+  var parts = raw.split(':');
+  if (parts.length !== 4 || parts[0] !== 'ENC1') {
+    return '';
+  }
+
+  var ivHex = parts[1];
+  var ctHex = parts[2];
+  var tagHex = parts[3];
+  var ctBytes = hexToBytes_(ctHex);
+  if (!ivHex || ivHex.length !== 24 || !ctBytes || !tagHex || tagHex.length !== 32) {
+    return '';
+  }
+
+  var keys = getDerivedNidKeys_(masterKeyOverride);
+  var expectedTag = bytesToHex_(hmacSha256Bytes_('ENC1:' + ivHex + ':' + ctHex, keys.macKey)).slice(0, 32);
+  if (!constantTimeEqual_(expectedTag, tagHex)) {
+    if (typeof Logger !== 'undefined' && Logger.log) {
+      Logger.log('คำเตือนความปลอดภัย: ตรวจพบข้อมูลเลขบัตรประชาชนที่ไม่ผ่านการตรวจสอบ MAC');
+    }
+    return '';
+  }
+
+  var chars = [];
+  var blockIdx = 0;
+  var offset = 0;
+  while (offset < ctBytes.length) {
+    var ks = hmacSha256Bytes_(ivHex + ':' + blockIdx, keys.encKey);
+    for (var j = 0; j < ks.length && offset < ctBytes.length; j++, offset++) {
+      chars.push(String.fromCharCode((ctBytes[offset] & 0xff) ^ (ks[j] & 0xff)));
+    }
+    blockIdx++;
+  }
+
+  var plain = normalizeNationalId(chars.join(''));
+  _nidDecryptCache[cacheKey] = plain;
+  return plain;
+}
+
+/**
+ * ปิดบังเลขบัตรประชาชนบางส่วนสำหรับแสดงผลบนหน้าจอ (เช่น 1-XXXX-XXXXX-45-6)
+ */
+function maskNationalId(nationalId) {
+  var d = normalizeNationalId(nationalId);
+  if (d.length !== 13) return d ? 'X-XXXX-XXXXX-XX-X' : '-';
+  return d.slice(0, 1) + '-XXXX-XXXXX-' + d.slice(10, 12) + '-' + d.slice(12, 13);
+}
+
+/**
+ * ตรวจสอบสถานะการเข้ารหัสเลขบัตรประชาชนในฐานข้อมูลทั้งหมด
+ */
+function getNationalIdEncryptionStats_() {
+  var ss = ensureSheetsExist();
+  var targets = [
+    { name: SHEET_NAMES.STUDENTS, col: 3 }
+  ];
+  for (var t = 0; t < EVALUATOR_TYPES.length; t++) {
+    targets.push({ name: EVALUATOR_TYPES[t], col: 5 });
+  }
+  var legacySheet = ss.getSheetByName(SHEET_NAMES.LEGACY_EVALUATIONS);
+  if (legacySheet && legacySheet.getLastRow() >= 2) {
+    targets.push({ name: SHEET_NAMES.LEGACY_EVALUATIONS, col: 5 });
+  }
+
+  var total = 0;
+  var encrypted = 0;
+  var unencrypted = 0;
+
+  for (var i = 0; i < targets.length; i++) {
+    var sheet = ss.getSheetByName(targets[i].name);
+    if (!sheet) continue;
+    var lastRow = sheet.getLastRow();
+    if (lastRow < 2) continue;
+
+    var vals = sheet.getRange(2, targets[i].col, lastRow - 1, 1).getDisplayValues();
+    for (var r = 0; r < vals.length; r++) {
+      var cell = String(vals[r][0] || '').trim();
+      if (!cell) continue;
+      total++;
+      if (isEncryptedNationalId(cell)) {
+        encrypted++;
+      } else {
+        unencrypted++;
+      }
+    }
+  }
+
+  return {
+    total: total,
+    encrypted: encrypted,
+    unencrypted: unencrypted,
+    allEncrypted: unencrypted === 0
+  };
+}
+
+/**
+ * เข้ารหัสเลขบัตรประจำตัวประชาชนเดิมทั้งหมดที่ยังไม่ถูกเข้ารหัสในฐานข้อมูลแบบอัตโนมัติ
+ */
+function encryptAllExistingNationalIds_() {
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(20000);
+    var ss = ensureSheetsExist();
+    var targets = [
+      { name: SHEET_NAMES.STUDENTS, col: 3 }
+    ];
+    for (var t = 0; t < EVALUATOR_TYPES.length; t++) {
+      targets.push({ name: EVALUATOR_TYPES[t], col: 5 });
+    }
+    var legacySheet = ss.getSheetByName(SHEET_NAMES.LEGACY_EVALUATIONS);
+    if (legacySheet && legacySheet.getLastRow() >= 2) {
+      targets.push({ name: SHEET_NAMES.LEGACY_EVALUATIONS, col: 5 });
+    }
+
+    var newlyEncrypted = 0;
+    var alreadyEncrypted = 0;
+
+    for (var i = 0; i < targets.length; i++) {
+      var sheet = ss.getSheetByName(targets[i].name);
+      if (!sheet) continue;
+      var lastRow = sheet.getLastRow();
+      if (lastRow < 2) continue;
+
+      var range = sheet.getRange(2, targets[i].col, lastRow - 1, 1);
+      var vals = range.getDisplayValues();
+      var changed = false;
+      var updatedCol = [];
+
+      for (var r = 0; r < vals.length; r++) {
+        var cell = String(vals[r][0] || '').trim();
+        if (!cell) {
+          updatedCol.push(['']);
+        } else if (isEncryptedNationalId(cell)) {
+          alreadyEncrypted++;
+          updatedCol.push([cell]);
+        } else {
+          var clean = normalizeNationalId(cell);
+          if (clean) {
+            updatedCol.push([encryptNationalId(clean)]);
+            newlyEncrypted++;
+            changed = true;
+          } else {
+            updatedCol.push([cell]);
+          }
+        }
+      }
+
+      if (changed) {
+        range.setNumberFormat('@');
+        range.setValues(updatedCol);
+      }
+    }
+
+    return {
+      success: true,
+      newlyEncrypted: newlyEncrypted,
+      alreadyEncrypted: alreadyEncrypted,
+      total: newlyEncrypted + alreadyEncrypted
+    };
+  } finally {
+    try {
+      lock.releaseLock();
+    } catch (e) {
+      // ignore
+    }
+  }
+}
+
 /**
  * คำนวณคะแนนรวมแต่ละหัวข้อย่อย ด้านที่ 1 ด้านที่ 2 และคะแนนรวมทั้งหมด (100 คะแนน)
  * ฟังก์ชันนี้เป็น Pure Function สามารถนำไปทดสอบ Unit Test ได้โดยตรง
@@ -303,7 +634,7 @@ function migrateStudentsSheetIfNeeded_(studentSheet) {
         migratedRows.push([
           String(r[0] || '').trim(),
           String(r[1] || '').trim(),
-          normalizeNationalId(r[2]),
+          encryptNationalId(normalizeNationalId(r[2])),
           String(r[3] || '').trim(),
           split.first_name,
           split.last_name,
@@ -445,7 +776,7 @@ function readAllStudents_() {
   var list = [];
   for (var i = 0; i < values.length; i++) {
     var row = values[i];
-    var nid = normalizeNationalId(row[2]);
+    var nid = decryptNationalId(row[2]);
     var firstName = String(row[4] || '').trim();
     var lastName = String(row[5] || '').trim();
     var fullName = (firstName + (lastName ? ' ' + lastName : '')).trim();
@@ -513,7 +844,7 @@ function readEvaluationsFromSheet_(sheet, fallbackType) {
       timestamp: String(r[1] || ''),
       academic_year: String(r[2] || '').trim(),
       student_id: String(r[3] || '').trim(),
-      national_id: normalizeNationalId(r[4]),
+      national_id: decryptNationalId(r[4]),
       student_name: String(r[5] || '').trim(),
       major: String(r[6] || '').trim(),
       faculty: String(r[7] || '').trim(),
@@ -609,7 +940,7 @@ function findStudentByNationalId(nationalId, evaluatorType) {
     if (matched.length === 0) {
       return {
         success: false,
-        message: 'ไม่พบข้อมูลนักศึกษาที่มีเลขบัตรประจำตัวประชาชน ' + cleanId + ' ในระบบ กรุณาตรวจสอบอีกครั้งหรือติดต่อผู้ดูแลระบบ'
+        message: 'ไม่พบข้อมูลนักศึกษาที่มีเลขบัตรประจำตัวประชาชน ' + maskNationalId(cleanId) + ' ในระบบ กรุณาตรวจสอบอีกครั้งหรือติดต่อผู้ดูแลระบบ'
       };
     }
 
@@ -652,7 +983,8 @@ function findStudentByNationalId(nationalId, evaluatorType) {
       return {
         academic_year: st.academic_year,
         student_id: st.student_id,
-        national_id: st.national_id,
+        masked_national_id: maskNationalId(st.national_id),
+        student_ref: encryptNationalId(st.national_id),
         prefix: st.prefix,
         first_name: st.first_name,
         last_name: st.last_name,
@@ -698,7 +1030,7 @@ function submitEvaluation(payload) {
       return { success: false, message: 'ข้อมูลที่ส่งมาไม่ถูกต้อง' };
     }
 
-    var cleanId = normalizeNationalId(payload.national_id);
+    var cleanId = decryptNationalId(payload.student_ref || payload.national_id);
     if (cleanId.length !== 13) {
       return { success: false, message: 'เลขบัตรประจำตัวประชาชนนักศึกษาไม่ถูกต้อง' };
     }
@@ -784,7 +1116,7 @@ function submitEvaluation(payload) {
       timestampStr,
       student.academic_year,
       student.student_id,
-      student.national_id,
+      encryptNationalId(student.national_id),
       studentDisplayName,
       student.major,
       student.faculty,
@@ -882,6 +1214,11 @@ if (typeof module !== 'undefined' && module.exports) {
     mapMajorRelationToCode: mapMajorRelationToCode,
     splitFullName: splitFullName,
     normalizeNationalId: normalizeNationalId,
+    isEncryptedNationalId: isEncryptedNationalId,
+    encryptNationalId: encryptNationalId,
+    decryptNationalId: decryptNationalId,
+    maskNationalId: maskNationalId,
+    constantTimeEqual_: constantTimeEqual_,
     calculateEvaluationScores: calculateEvaluationScores
   };
 }

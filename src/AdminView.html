@@ -45,6 +45,29 @@
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
+        <div
+          id="adminSessionTimerBadge"
+          title="ระบบจะออกจากระบบผู้ดูแลระบบอัตโนมัติเมื่อใช้งานครบ 30 นาที"
+          class="px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 text-red-950 text-xs sm:text-sm font-semibold flex items-center gap-1.5"
+        >
+          <svg class="w-4 h-4 text-red-800 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          <span>เหลือเวลา:</span>
+          <span id="adminSessionCountdown" class="font-mono font-bold">30:00</span>
+        </div>
+        <button
+          type="button"
+          id="toggleNationalIdBtn"
+          onclick="toggleAdminNationalIdVisibility()"
+          class="px-3 py-2 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+        >
+          <svg class="w-4 h-4 text-red-800" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+          </svg>
+          <span id="toggleNationalIdText">แสดงเลขบัตรฯ เต็ม</span>
+        </button>
         <button
           type="button"
           onclick="loadAdminDashboard()"
@@ -502,7 +525,37 @@
       </div>
 
       <!-- แท็บ 5: ตั้งค่าระบบ -->
-      <div id="adminTabSettings" class="hidden p-5">
+      <div id="adminTabSettings" class="hidden p-5 space-y-6">
+        <!-- การ์ดความปลอดภัยและการเข้ารหัสข้อมูล -->
+        <div class="max-w-4xl p-5 rounded-2xl bg-emerald-50/70 border border-emerald-300">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="font-heading font-bold text-emerald-950 flex items-center gap-2">
+                <svg class="w-5 h-5 text-emerald-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                </svg>
+                ระบบป้องกันความปลอดภัยและการเข้ารหัสข้อมูล (Data Security)
+              </h3>
+              <p id="securityEncryptionStatus" class="text-xs sm:text-sm font-semibold text-emerald-900 mt-1">
+                กำลังตรวจสอบสถานะการเข้ารหัสเลขบัตรประจำตัวประชาชน...
+              </p>
+            </div>
+            <button
+              type="button"
+              onclick="handleMigrateEncryptNationalIds()"
+              class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-heading font-semibold text-xs sm:text-sm shadow-xs cursor-pointer shrink-0"
+            >
+              ตรวจสอบและเข้ารหัสเลขบัตรฯ เดิมทั้งหมด
+            </button>
+          </div>
+          <ul class="mt-3 text-xs text-stone-700 space-y-1 list-disc list-inside">
+            <li>เลขบัตรประจำตัวประชาชนทั้งหมดในฐานข้อมูลถูกเข้ารหัสแบบ <strong>HMAC-SHA256-CTR (Random IV + MAC 128-bit)</strong> โดยแยกเก็บกุญแจลับไว้ใน Apps Script ไม่เก็บในไฟล์ Google Sheet</li>
+            <li>หากข้อมูลฐานข้อมูลถูกนำออกไปภายนอก จะไม่สามารถอ่านเลขบัตรประจำตัวประชาชนได้</li>
+            <li>ระบบจำกัดอายุการเข้าใช้งานผู้ดูแลระบบไม่เกิน <strong>30 นาที</strong> และออกจากระบบทันทีเมื่อครบกำหนด (ทั้งฝั่งเซิร์ฟเวอร์และหน้าเว็บ)</li>
+            <li>ป้องกันการเดารหัสผ่านจากภายนอก: ระงับการเข้าสู่ระบบชั่วคราว 15 นาที หากกรอกรหัสผ่านผิดเกิน 5 ครั้ง</li>
+          </ul>
+        </div>
+
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
           <!-- เปลี่ยนรหัสผ่าน -->
           <div class="p-5 rounded-2xl bg-amber-50/50 border border-amber-200">

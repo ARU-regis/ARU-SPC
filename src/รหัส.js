@@ -32,12 +32,35 @@ function include(filename) {
  */
 function setupDatabase() {
   var ss = ensureSheetsExist();
-  Logger.log('ติดตั้งฐานข้อมูลเรียบร้อยแล้ว: ' + ss.getName() + ' | URL: ' + ss.getUrl());
+  var encResult = encryptAllExistingNationalIds_();
+  Logger.log(
+    'ติดตั้งฐานข้อมูลเรียบร้อยแล้ว: ' + ss.getName() +
+    ' | URL: ' + ss.getUrl() +
+    ' | เข้ารหัสเลขบัตรฯ เพิ่มเติม: ' + encResult.newlyEncrypted + ' รายการ'
+  );
   return {
     name: ss.getName(),
     id: ss.getId(),
-    url: ss.getUrl()
+    url: ss.getUrl(),
+    encryption: encResult
   };
+}
+
+/**
+ * สั่งเข้ารหัสเลขบัตรประจำตัวประชาชนเดิมทั้งหมดในฐานข้อมูล (เรียกได้จากเมนูหรือ Apps Script Editor)
+ */
+function runEncryptAllExistingNationalIds() {
+  var res = encryptAllExistingNationalIds_();
+  try {
+    SpreadsheetApp.getUi().alert(
+      'เข้ารหัสข้อมูลเสร็จสิ้น\n' +
+      'เข้ารหัสใหม่เพิ่มเติม: ' + res.newlyEncrypted + ' รายการ\n' +
+      'เข้ารหัสไว้แล้วก่อนหน้า: ' + res.alreadyEncrypted + ' รายการ'
+    );
+  } catch (e) {
+    Logger.log('เข้ารหัสข้อมูลเสร็จสิ้น: ' + JSON.stringify(res));
+  }
+  return res;
 }
 
 /**
@@ -48,6 +71,7 @@ function onOpen() {
     SpreadsheetApp.getUi()
       .createMenu('ระบบประเมิน ARU-SPC')
       .addItem('สร้าง/ตรวจสอบโครงสร้างฐานข้อมูล', 'setupDatabase')
+      .addItem('เข้ารหัสเลขบัตรประชาชนเดิมทั้งหมด', 'runEncryptAllExistingNationalIds')
       .addToUi();
   } catch (e) {
     // ข้ามหากเป็น Standalone Script

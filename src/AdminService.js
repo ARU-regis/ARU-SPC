@@ -4,7 +4,10 @@
  * อัพโหลดข้อมูลนักศึกษาทั้งไฟล์ และจัดการผลการประเมิน
  */
 
-var ADMIN_SESSION_TTL = 14400; // 4 ชั่วโมง
+var ADMIN_SESSION_TTL = 1800; // 30 นาที (1,800 วินาที)
+var ADMIN_SESSION_MS = ADMIN_SESSION_TTL * 1000;
+var ADMIN_MAX_LOGIN_ATTEMPTS = 5;
+var ADMIN_LOCKOUT_TTL = 900; // ล็อกชั่วคราว 15 นาทีหากเดารหัสผ่านผิดเกินกำหนด
 
 /**
  * อ่านค่า Config จากชีต Config
@@ -46,16 +49,35 @@ function setConfigValue_(key, value) {
 }
 
 /**
- * ตรวจสอบความถูกต้องของ Admin Session Token
+ * ตรวจสอบความถูกต้องและเวลาหมดอายุของ Admin Session Token (จำกัดไม่เกิน 30 นาที)
  */
-function validateAdminToken_(token) {
-  if (!token || typeof token !== 'string') return false;
+function getAdminSessionInfo_(token) {
+  if (!token || typeof token !== 'string') return null;
   var cache = CacheService.getScriptCache();
-  return cache.get('ADMIN_TOKEN_' + token) === 'VALID';
+  var cacheKey = 'ADMIN_TOKEN_' + token;
+  var raw = cache.get(cacheKey);
+  if (!raw) return null;
+
+  var nowMs = new Date().getTime();
+  try {
+    var parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed.expiresAt !== 'number' || nowMs >= parsed.expiresAt) {
+      cache.remove(cacheKey);
+      return null;
+    }
+    return parsed;
+  } catch (e) {
+    cache.remove(cacheKey);
+    return null;
+  }
+}
+
+function validateAdminToken_(token) {
+  return Boolean(getAdminSessionInfo_(token));
 }
 
 /**
- * เข้าสู่ระบบ Admin
+ * เข้าสู่ระบบ Admin (พร้อมระบบป้องกันการเดารหัสผ่านจากภายนอก และจำกัดเซสชัน 30 นาที)
  */
 function verifyAdminLogin(password) {
   try {
@@ -63,20 +85,63 @@ function verifyAdminLogin(password) {
       return { success: false, message: 'กรุณากรอกรหัสผ่านผู้ดูแลระบบ' };
     }
 
+    var cache = CacheService.getScriptCache();
+    var nowMs = new Date().getTime();
+    var lockedUntilStr = cache.get('ADMIN_LOGIN_LOCKED_UNTIL');
+    if (lockedUntilStr) {
+      var lockedUntil = Number(lockedUntilStr) || 0;
+      if (nowMs < lockedUntil) {
+        var waitMin = Math.ceil((lockedUntil - nowMs) / 60000);
+        return {
+          success: false,
+          locked: true,
+          message: 'ตรวจพบการพยายามเข้าสู่ระบบไม่ถูกต้องหลายครั้ง ระบบระงับชั่วคราว กรุณาลองใหม่ในอีก ' + waitMin + ' นาที'
+        };
+      }
+      cache.remove('ADMIN_LOGIN_LOCKED_UNTIL');
+    }
+
     var storedHash = getConfigValue_('admin_password_hash', hashPassword_('admin1234'));
     var inputHash = hashPassword_(password);
 
-    if (inputHash !== storedHash) {
-      return { success: false, message: 'รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง' };
+    if (!constantTimeEqual_(inputHash, storedHash)) {
+      var failCount = (Number(cache.get('ADMIN_LOGIN_FAILS')) || 0) + 1;
+      cache.put('ADMIN_LOGIN_FAILS', String(failCount), ADMIN_LOCKOUT_TTL);
+      if (failCount >= ADMIN_MAX_LOGIN_ATTEMPTS) {
+        var lockUntilMs = nowMs + (ADMIN_LOCKOUT_TTL * 1000);
+        cache.put('ADMIN_LOGIN_LOCKED_UNTIL', String(lockUntilMs), ADMIN_LOCKOUT_TTL);
+        cache.remove('ADMIN_LOGIN_FAILS');
+        return {
+          success: false,
+          locked: true,
+          message: 'กรอกรหัสผ่านผิดเกิน ' + ADMIN_MAX_LOGIN_ATTEMPTS + ' ครั้ง ระบบระงับการเข้าสู่ระบบชั่วคราว 15 นาทีเพื่อความปลอดภัย'
+        };
+      }
+      var remainingAttempts = ADMIN_MAX_LOGIN_ATTEMPTS - failCount;
+      return {
+        success: false,
+        message: 'รหัสผ่านไม่ถูกต้อง (เหลือโอกาสลองอีก ' + remainingAttempts + ' ครั้ง)'
+      };
     }
 
-    var token = Utilities.getUuid().replace(/-/g, '') + '_' + new Date().getTime();
-    CacheService.getScriptCache().put('ADMIN_TOKEN_' + token, 'VALID', ADMIN_SESSION_TTL);
+    // ล้างตัวนับความผิดพลาดเมื่อเข้าสู่ระบบสำเร็จ
+    cache.remove('ADMIN_LOGIN_FAILS');
+    cache.remove('ADMIN_LOGIN_LOCKED_UNTIL');
+
+    var token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '') + '_' + nowMs;
+    var expiresAt = nowMs + ADMIN_SESSION_MS;
+    var sessionPayload = JSON.stringify({
+      issuedAt: nowMs,
+      expiresAt: expiresAt
+    });
+    cache.put('ADMIN_TOKEN_' + token, sessionPayload, ADMIN_SESSION_TTL);
 
     return {
       success: true,
       token: token,
-      message: 'เข้าสู่ระบบผู้ดูแลระบบสำเร็จ'
+      expiresAt: expiresAt,
+      sessionTtlSec: ADMIN_SESSION_TTL,
+      message: 'เข้าสู่ระบบผู้ดูแลระบบสำเร็จ (อายุเซสชัน 30 นาที)'
     };
   } catch (err) {
     return { success: false, message: 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ: ' + err.message };
@@ -103,14 +168,14 @@ function logoutAdmin(token) {
 function updateAdminPassword(token, currentPassword, newPassword) {
   try {
     if (!validateAdminToken_(token)) {
-      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' };
+      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ (เกิน 30 นาที) กรุณาเข้าสู่ระบบใหม่' };
     }
     if (!newPassword || String(newPassword).length < 4) {
       return { success: false, message: 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 4 ตัวอักษร' };
     }
 
     var storedHash = getConfigValue_('admin_password_hash', hashPassword_('admin1234'));
-    if (hashPassword_(currentPassword) !== storedHash) {
+    if (!constantTimeEqual_(hashPassword_(currentPassword), storedHash)) {
       return { success: false, message: 'รหัสผ่านปัจจุบันไม่ถูกต้อง' };
     }
 
@@ -126,9 +191,21 @@ function updateAdminPassword(token, currentPassword, newPassword) {
  */
 function getAdminDashboardData(token, filters) {
   try {
-    if (!validateAdminToken_(token)) {
-      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' };
+    var session = getAdminSessionInfo_(token);
+    if (!session) {
+      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ (เกิน 30 นาที) กรุณาเข้าสู่ระบบใหม่' };
     }
+
+    // ตรวจสอบและเข้ารหัสเลขบัตรประชาชนเดิมที่ยังไม่ได้เข้ารหัสโดยอัตโนมัติ
+    var preStats = getNationalIdEncryptionStats_();
+    if (preStats.unencrypted > 0) {
+      try {
+        encryptAllExistingNationalIds_();
+      } catch (encErr) {
+        Logger.log('ไม่สามารถเข้ารหัสข้อมูลเดิมอัตโนมัติได้: ' + encErr.message);
+      }
+    }
+    var securityStats = getNationalIdEncryptionStats_();
 
     filters = filters || {};
     var filterYear = String(filters.academicYear || '').trim();
@@ -236,6 +313,8 @@ function getAdminDashboardData(token, filters) {
         academic_year: st.academic_year,
         student_id: st.student_id,
         national_id: st.national_id,
+        masked_national_id: maskNationalId(st.national_id),
+        student_ref: encryptNationalId(st.national_id),
         prefix: st.prefix,
         first_name: st.first_name,
         last_name: st.last_name,
@@ -317,6 +396,7 @@ function getAdminDashboardData(token, filters) {
         academic_year: st.academic_year,
         student_id: st.student_id,
         national_id: st.national_id,
+        masked_national_id: maskNationalId(st.national_id),
         display_name: (st.prefix ? st.prefix + ' ' : '') + st.full_name,
         major: st.major,
         section: st.section,
@@ -359,15 +439,25 @@ function getAdminDashboardData(token, filters) {
       avg_total: calcOverallAvg('total_score')
     };
 
+    var safeEvaluations = filteredEvals.map(function (ev) {
+      ev.masked_national_id = maskNationalId(ev.national_id);
+      return ev;
+    });
+
     return {
       success: true,
+      sessionInfo: {
+        expiresAt: session.expiresAt,
+        remainingSec: Math.max(0, Math.floor((session.expiresAt - new Date().getTime()) / 1000))
+      },
+      securityStats: securityStats,
       filters: {
         academicYears: academicYears,
         majors: majors,
         evaluatorTypes: EVALUATOR_TYPES
       },
       summary: summary,
-      evaluations: filteredEvals,
+      evaluations: safeEvaluations,
       reportRows: reportRows,
       studentSummaries: studentSummaries,
       spreadsheetInfo: {
@@ -392,7 +482,7 @@ function uploadStudentsBatch(token, records, mode, defaultAcademicYear) {
   var lock = LockService.getScriptLock();
   try {
     if (!validateAdminToken_(token)) {
-      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' };
+      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ (เกิน 30 นาที) กรุณาเข้าสู่ระบบใหม่' };
     }
     if (!Array.isArray(records) || records.length === 0) {
       return { success: false, message: 'ไม่พบข้อมูลนักศึกษาในไฟล์ที่อัพโหลด' };
@@ -495,7 +585,7 @@ function uploadStudentsBatch(token, records, mode, defaultAcademicYear) {
       return [
         st.academic_year,
         st.student_id,
-        st.national_id,
+        encryptNationalId(st.national_id),
         st.prefix,
         st.first_name,
         st.last_name,
@@ -551,11 +641,11 @@ function deleteStudentRecord(token, academicYear, nationalId) {
   var lock = LockService.getScriptLock();
   try {
     if (!validateAdminToken_(token)) {
-      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' };
+      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ (เกิน 30 นาที) กรุณาเข้าสู่ระบบใหม่' };
     }
     lock.waitLock(15000);
 
-    var cleanId = normalizeNationalId(nationalId);
+    var cleanId = decryptNationalId(nationalId);
     var targetYear = String(academicYear || '').trim();
     var ss = ensureSheetsExist();
     var sheet = ss.getSheetByName(SHEET_NAMES.STUDENTS);
@@ -564,7 +654,7 @@ function deleteStudentRecord(token, academicYear, nationalId) {
 
     var values = sheet.getRange(2, 1, lastRow - 1, 3).getDisplayValues();
     for (var i = values.length - 1; i >= 0; i--) {
-      if (String(values[i][0]).trim() === targetYear && normalizeNationalId(values[i][2]) === cleanId) {
+      if (String(values[i][0]).trim() === targetYear && decryptNationalId(values[i][2]) === cleanId) {
         sheet.deleteRow(i + 2);
         return { success: true, message: 'ลบข้อมูลนักศึกษาเรียบร้อยแล้ว' };
       }
@@ -588,7 +678,7 @@ function deleteEvaluationRecord(token, evalId, preferredSheetName) {
   var lock = LockService.getScriptLock();
   try {
     if (!validateAdminToken_(token)) {
-      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' };
+      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ (เกิน 30 นาที) กรุณาเข้าสู่ระบบใหม่' };
     }
     lock.waitLock(15000);
 
@@ -636,7 +726,7 @@ function deleteEvaluationRecord(token, evalId, preferredSheetName) {
 function updateSpreadsheetConnection(token, spreadsheetIdOrUrl) {
   try {
     if (!validateAdminToken_(token)) {
-      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' };
+      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ (เกิน 30 นาที) กรุณาเข้าสู่ระบบใหม่' };
     }
     var raw = String(spreadsheetIdOrUrl || '').trim();
     if (!raw) {
@@ -650,10 +740,12 @@ function updateSpreadsheetConnection(token, spreadsheetIdOrUrl) {
     var testSs = SpreadsheetApp.openById(targetId);
     PropertiesService.getScriptProperties().setProperty('SPREADSHEET_ID', testSs.getId());
     ensureSheetsExist();
+    var encRes = encryptAllExistingNationalIds_();
 
     return {
       success: true,
-      message: 'เชื่อมต่อฐานข้อมูล Google Sheet "' + testSs.getName() + '" เรียบร้อยแล้ว',
+      message: 'เชื่อมต่อฐานข้อมูล Google Sheet "' + testSs.getName() + '" เรียบร้อยแล้ว' +
+        (encRes.newlyEncrypted > 0 ? ' (เข้ารหัสเลขบัตรประชาชนเพิ่ม ' + encRes.newlyEncrypted + ' รายการ)' : ''),
       spreadsheetInfo: {
         id: testSs.getId(),
         name: testSs.getName(),
@@ -665,5 +757,29 @@ function updateSpreadsheetConnection(token, spreadsheetIdOrUrl) {
       success: false,
       message: 'ไม่สามารถเปิด Google Sheet ได้ กรุณาตรวจสอบ ID และสิทธิ์การเข้าถึง: ' + err.message
     };
+  }
+}
+
+/**
+ * สั่งเข้ารหัสเลขบัตรประจำตัวประชาชนเดิมทั้งหมดในฐานข้อมูลผ่านหน้า Admin
+ */
+function migrateEncryptAllNationalIds(token) {
+  try {
+    if (!validateAdminToken_(token)) {
+      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ (เกิน 30 นาที) กรุณาเข้าสู่ระบบใหม่' };
+    }
+    var result = encryptAllExistingNationalIds_();
+    var stats = getNationalIdEncryptionStats_();
+    return {
+      success: true,
+      newlyEncrypted: result.newlyEncrypted,
+      alreadyEncrypted: result.alreadyEncrypted,
+      securityStats: stats,
+      message: result.newlyEncrypted > 0
+        ? 'เข้ารหัสเลขบัตรประจำตัวประชาชนเดิมเพิ่มอีก ' + result.newlyEncrypted + ' รายการเรียบร้อยแล้ว (เข้ารหัสครบ 100%)'
+        : 'ข้อมูลเลขบัตรประจำตัวประชาชนทั้งหมดในฐานข้อมูล (' + stats.encrypted + ' รายการ) ถูกเข้ารหัสครบ 100% อยู่แล้ว'
+    };
+  } catch (err) {
+    return { success: false, message: 'เกิดข้อผิดพลาดในการเข้ารหัสข้อมูล: ' + err.message };
   }
 }
