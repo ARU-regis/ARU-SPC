@@ -43,17 +43,29 @@ function include(filename) {
 function setupDatabase() {
   var ss = ensureSheetsExist();
   var encResult = encryptAllExistingNationalIds_();
+  var emailQuota = MailApp.getRemainingDailyQuota();
   Logger.log(
     'ติดตั้งฐานข้อมูลเรียบร้อยแล้ว: ' + ss.getName() +
     ' | URL: ' + ss.getUrl() +
-    ' | เข้ารหัสเลขบัตรฯ เพิ่มเติม: ' + encResult.newlyEncrypted + ' รายการ'
+    ' | เข้ารหัสเลขบัตรฯ เพิ่มเติม: ' + encResult.newlyEncrypted + ' รายการ' +
+    ' | โควตาอีเมลคงเหลือวันนี้: ' + emailQuota
   );
   return {
     name: ss.getName(),
     id: ss.getId(),
     url: ss.getUrl(),
-    encryption: encResult
+    encryption: encResult,
+    emailQuota: emailQuota
   };
+}
+
+/**
+ * ฟังก์ชันสำหรับกดอนุญาตสิทธิ์ส่งอีเมล OTP (MailApp) ใน Apps Script Editor ครั้งแรก
+ */
+function authorizeEmailService() {
+  var quota = MailApp.getRemainingDailyQuota();
+  Logger.log('อนุญาตสิทธิ์ส่งอีเมล (MailApp) เรียบร้อยแล้ว — โควตาส่งอีเมลคงเหลือวันนี้: ' + quota + ' ฉบับ');
+  return { success: true, remainingDailyQuota: quota };
 }
 
 /**
