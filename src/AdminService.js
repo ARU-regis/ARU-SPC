@@ -461,17 +461,7 @@ function getAdminDashboardData(token, filters) {
       reportRows: reportRows,
       studentSummaries: studentSummaries,
       users: readAllUsers_(),
-      usersAru: readAllUserAru_().map(function (u) {
-        return {
-          national_id_masked: u.national_id_masked,
-          email: u.email,
-          title: u.title,
-          name: u.name,
-          role: u.role,
-          is_active: u.is_active,
-          updated_at: u.updated_at
-        };
-      }),
+      usersAru: getSafeUserAruList_(),
       spreadsheetInfo: {
         id: ss.getId(),
         name: ss.getName(),
@@ -1036,15 +1026,294 @@ function deleteUserRecord(token, emailInput) {
 function getSafeUserAruList_() {
   return readAllUserAru_().map(function (u) {
     return {
+      user_ref: u.national_id ? encryptNationalId(u.national_id) : '',
       national_id_masked: u.national_id_masked,
       email: u.email,
       title: u.title,
       name: u.name,
       role: u.role,
       is_active: u.is_active,
+      has_password: Boolean(u.password_hash),
       updated_at: u.updated_at
     };
   });
+}
+
+/**
+ * เพิ่มหรือแก้ไขบัญชีตั้งต้นอาจารย์นิเทศก์ในชีต UserARU (เข้ารหัสเลขบัตรฯ + แฮชรหัสผ่านอัตโนมัติ)
+ */
+function saveUserAruRecord(token, userObj) {
+  var lock = LockService.getScriptLock();
+  try {
+    if (!validateAdminToken_(token)) {
+      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ (เกิน 30 นาที) กรุณาเข้าสู่ระบบใหม่' };
+    }
+    lock.waitLock(15000);
+
+    if (!userObj || typeof userObj !== 'object') {
+      return { success: false, message: 'ข้อมูลบัญชีอาจารย์นิเทศก์ไม่ถูกต้อง' };
+    }
+
+    var editingRefNid = userObj.editing_ref ? decryptNationalId(userObj.editing_ref) : '';
+    var inputNid = normalizeNationalId(userObj.national_id);
+    var cleanId = inputNid || editingRefNid;
+    var email = normalizeEmail(userObj.email);
+    var title = String(userObj.title || '').trim();
+    var name = String(userObj.name || '').trim();
+    var password = String(userObj.password || '');
+    var isActive = parseIsActive(userObj.is_active === undefined ? true : userObj.is_active);
+    var aruRoles = filterAruSupervisorRoles(userObj.role);
+    if (aruRoles.length === 0) {
+      aruRoles = ARU_SUPERVISOR_TYPES.slice();
+    }
+    var roleText = aruRoles.join(', ');
+
+    if (cleanId.length !== 13) {
+      return { success: false, message: 'กรุณากรอกรหัสบัตรประจำตัวประชาชนให้ครบ 13 หลัก (ใช้เป็น Username)' };
+    }
+    if (!isValidEmailFormat(email)) {
+      return { success: false, message: 'กรุณากรอกรูปแบบอีเมลให้ถูกต้อง' };
+    }
+    if (!name) {
+      return { success: false, message: 'กรุณากรอกชื่อ-นามสกุลอาจารย์นิเทศก์' };
+    }
+
+    var ss = ensureSheetsExist();
+    var sheet = ss.getSheetByName(SHEET_NAMES.USER_ARU);
+    var existingList = readAllUserAru_();
+
+    // ค้นหาแถวเดิม (จาก editing_ref หรือ เลขบัตรฯ หรือ อีเมล)
+    var matchedRow = null;
+    for (var i = 0; i < existingList.length; i++) {
+      var u = existingList[i];
+      if ((editingRefNid && u.national_id === editingRefNid) || u.national_id === cleanId || u.email === email) {
+        matchedRow = u;
+        break;
+      }
+    }
+
+    // ตรวจสอบว่าไม่ซ้ำกับแถวอื่น
+    for (var j = 0; j < existingList.length; j++) {
+      var other = existingList[j];
+      if (matchedRow && other.rowNumber === matchedRow.rowNumber) continue;
+      if (other.national_id === cleanId) {
+        return { success: false, message: 'รหัสบัตรประจำตัวประชาชนนี้มีอยู่ในระบบ UserARU แล้ว' };
+      }
+      if (other.email === email) {
+        return { success: false, message: 'อีเมลนี้มีอยู่ในระบบ UserARU แล้ว' };
+      }
+    }
+
+    var pwHash = '';
+    if (password) {
+      if (password.length < 6) {
+        return { success: false, message: 'รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร' };
+      }
+      pwHash = hashUserAruPassword(password);
+    } else if (matchedRow && matchedRow.password_hash) {
+      pwHash = matchedRow.password_hash;
+    } else {
+      return { success: false, message: 'กรุณากำหนดรหัสผ่านตั้งต้นอย่างน้อย 6 ตัวอักษรสำหรับบัญชีใหม่' };
+    }
+
+    var nowStr = formatDateTimeThai_(new Date());
+    var rowValues = [
+      encryptNationalId(cleanId),
+      maskNationalId(cleanId),
+      pwHash,
+      email,
+      title,
+      name,
+      roleText,
+      isActive,
+      nowStr
+    ];
+
+    if (matchedRow) {
+      sheet.getRange(matchedRow.rowNumber, 1, 1, 7).setNumberFormat('@');
+      sheet.getRange(matchedRow.rowNumber, 9, 1, 1).setNumberFormat('@');
+      sheet.getRange(matchedRow.rowNumber, 1, 1, USER_ARU_HEADERS.length).setValues([rowValues]);
+    } else {
+      var nextRow = sheet.getLastRow() + 1;
+      sheet.getRange(nextRow, 1, 1, 7).setNumberFormat('@');
+      sheet.getRange(nextRow, 9, 1, 1).setNumberFormat('@');
+      sheet.getRange(nextRow, 1, 1, USER_ARU_HEADERS.length).setValues([rowValues]);
+    }
+
+    return {
+      success: true,
+      message: matchedRow ? 'อัปเดตบัญชีอาจารย์นิเทศก์ (UserARU) เรียบร้อยแล้ว' : 'เพิ่มบัญชีตั้งต้นอาจารย์นิเทศก์ (UserARU) เรียบร้อยแล้ว',
+      usersAru: getSafeUserAruList_()
+    };
+  } catch (err) {
+    return { success: false, message: 'เกิดข้อผิดพลาดในการบันทึกบัญชี UserARU: ' + err.message };
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
+  }
+}
+
+/**
+ * นำเข้าไฟล์รายชื่อบัญชีตั้งต้นอาจารย์นิเทศก์ (UserARU) แบบยกไฟล์ Excel / CSV
+ * mode: 'upsert' หรือ 'replace_all'
+ */
+function uploadUserAruBatch(token, records, mode, defaultPassword) {
+  var lock = LockService.getScriptLock();
+  try {
+    if (!validateAdminToken_(token)) {
+      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ (เกิน 30 นาที) กรุณาเข้าสู่ระบบใหม่' };
+    }
+    lock.waitLock(20000);
+
+    if (!Array.isArray(records) || records.length === 0) {
+      return { success: false, message: 'ไม่พบข้อมูลรายชื่อในไฟล์ที่อัพโหลด' };
+    }
+
+    var fallbackPass = String(defaultPassword || '').trim();
+    if (fallbackPass && fallbackPass.length < 6) {
+      return { success: false, message: 'รหัสผ่านตั้งต้นต้องมีความยาวอย่างน้อย 6 ตัวอักษร' };
+    }
+
+    var ss = ensureSheetsExist();
+    var sheet = ss.getSheetByName(SHEET_NAMES.USER_ARU);
+    var existing = mode === 'replace_all' ? [] : readAllUserAru_();
+
+    // ใช้เลขบัตรประจำตัวประชาชน 13 หลักเป็น Key หลัก (และตรวจสอบอีเมลไม่ให้ซ้ำ)
+    var mapByNid = {};
+    var nidByEmail = {};
+    existing.forEach(function (u) {
+      if (!u.national_id) return;
+      mapByNid[u.national_id] = {
+        national_id: u.national_id,
+        password_hash: u.password_hash,
+        email: u.email,
+        title: u.title || '',
+        name: u.name || '',
+        role: u.role || ARU_SUPERVISOR_TYPES.join(', '),
+        is_active: Boolean(u.is_active),
+        updated_at: u.updated_at || formatDateTimeThai_(new Date())
+      };
+      if (u.email) nidByEmail[u.email] = u.national_id;
+    });
+
+    var nowStr = formatDateTimeThai_(new Date());
+    var inserted = 0;
+    var updated = 0;
+    var skipped = 0;
+
+    for (var i = 0; i < records.length; i++) {
+      var r = records[i] || {};
+      var cleanId = normalizeNationalId(r.national_id || r.username_national_id);
+      var email = normalizeEmail(r.email);
+      if (cleanId.length !== 13 || !isValidEmailFormat(email)) {
+        skipped++;
+        continue;
+      }
+
+      var title = String(r.title || '').trim();
+      var name = String(r.name || '').trim() || email;
+      var aruRoles = filterAruSupervisorRoles(r.role);
+      if (aruRoles.length === 0) {
+        aruRoles = ARU_SUPERVISOR_TYPES.slice();
+      }
+      var roleText = aruRoles.join(', ');
+      var active = (r.is_active === '' || r.is_active === undefined || r.is_active === null)
+        ? true
+        : parseIsActive(r.is_active);
+      var rawPass = String(r.password || '').trim();
+
+      var prev = mapByNid[cleanId];
+      // หากอีเมลเคยผูกกับเลขบัตรอื่นที่ไม่ใช่คนนี้ ให้ข้ามเพื่อป้องกันข้อมูลชนกัน
+      if (!prev && nidByEmail[email] && nidByEmail[email] !== cleanId) {
+        skipped++;
+        continue;
+      }
+
+      var pwHash = '';
+      if (rawPass && rawPass.length >= 6) {
+        pwHash = hashUserAruPassword(rawPass);
+      } else if (prev && prev.password_hash) {
+        pwHash = prev.password_hash;
+      } else if (fallbackPass) {
+        pwHash = hashUserAruPassword(fallbackPass);
+      } else {
+        // ค่าเริ่มต้นปลอดภัยกรณีไม่ได้ระบุรหัสผ่าน: ใช้ 6 หลักท้ายของเลขบัตรฯ เป็นรหัสตั้งต้น
+        pwHash = hashUserAruPassword(cleanId.slice(-6));
+      }
+
+      if (prev) {
+        updated++;
+        if (prev.email && prev.email !== email) {
+          delete nidByEmail[prev.email];
+        }
+      } else {
+        inserted++;
+      }
+
+      mapByNid[cleanId] = {
+        national_id: cleanId,
+        password_hash: pwHash,
+        email: email,
+        title: title,
+        name: name,
+        role: roleText,
+        is_active: active,
+        updated_at: nowStr
+      };
+      nidByEmail[email] = cleanId;
+    }
+
+    if (inserted + updated === 0) {
+      return {
+        success: false,
+        message: 'ไม่พบรายการที่สมบูรณ์ (ต้องมีเลขบัตรประจำตัวประชาชน 13 หลักและอีเมลที่ถูกต้อง)'
+      };
+    }
+
+    var finalRows = Object.keys(mapByNid).map(function (k) {
+      return mapByNid[k];
+    }).sort(function (a, b) {
+      return String(a.name).localeCompare(String(b.name), 'th');
+    }).map(function (u) {
+      return [
+        encryptNationalId(u.national_id),
+        maskNationalId(u.national_id),
+        u.password_hash,
+        u.email,
+        u.title,
+        u.name,
+        u.role,
+        u.is_active,
+        u.updated_at
+      ];
+    });
+
+    var lastRow = sheet.getLastRow();
+    if (lastRow >= 2) {
+      sheet.getRange(2, 1, lastRow - 1, USER_ARU_HEADERS.length).clearContent();
+    }
+    if (finalRows.length > 0) {
+      sheet.getRange(2, 1, finalRows.length, 7).setNumberFormat('@');
+      sheet.getRange(2, 9, finalRows.length, 1).setNumberFormat('@');
+      sheet.getRange(2, 1, finalRows.length, USER_ARU_HEADERS.length).setValues(finalRows);
+    }
+
+    return {
+      success: true,
+      message: 'นำเข้าบัญชีตั้งต้นอาจารย์นิเทศก์ (UserARU) สำเร็จ',
+      stats: {
+        processed: inserted + updated,
+        inserted: inserted,
+        updated: updated,
+        skipped: skipped,
+        totalInDatabase: finalRows.length
+      },
+      usersAru: getSafeUserAruList_()
+    };
+  } catch (err) {
+    return { success: false, message: 'เกิดข้อผิดพลาดในการนำเข้าไฟล์ UserARU: ' + err.message };
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
+  }
 }
 
 /**
