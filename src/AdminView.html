@@ -662,44 +662,16 @@
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <!-- ซ้าย: ฟอร์มกรอกข้อมูลตั้งต้น UserARU + นำเข้าไฟล์พร้อมตารางพรีวิว -->
           <div class="lg:col-span-5 space-y-5">
-            <!-- ฟอร์มกรอกข้อมูลตั้งต้น UserARU รายบุคคล -->
+            <!-- ฟอร์มกรอกข้อมูลพื้นฐานตั้งต้น UserARU รายบุคคล -->
             <div class="p-5 rounded-2xl bg-amber-50/60 border border-amber-200">
               <div class="flex items-center justify-between gap-2 mb-1">
-                <h3 id="aruAdminFormHeading" class="font-heading font-bold text-stone-900 text-base">กรอกข้อมูลตั้งต้นอาจารย์นิเทศก์ (UserARU)</h3>
+                <h3 id="aruAdminFormHeading" class="font-heading font-bold text-stone-900 text-base">กรอกข้อมูลพื้นฐานตั้งต้นอาจารย์นิเทศก์ (UserARU)</h3>
                 <span id="aruAdminEditingBadge" class="hidden px-2 py-0.5 rounded bg-yellow-300 text-red-950 text-[11px] font-bold">โหมดแก้ไข</span>
               </div>
-              <p class="text-xs text-stone-600 mb-4">ใช้สำหรับเข้าสู่ระบบของ <strong>อาจารย์นิเทศก์วิชาชีพครู</strong> และ <strong>อาจารย์นิเทศก์วิชาเอก</strong> (ระบบเข้ารหัสเลขบัตรฯ และแฮชรหัสผ่านอัตโนมัติ)</p>
+              <p class="text-xs text-stone-600 mb-4">นำเข้าเฉพาะข้อมูลพื้นฐานก่อน ส่วน <strong>รหัสบัตรประจำตัวประชาชน (User)</strong> และ <strong>รหัสผ่าน (Password)</strong> อาจารย์นิเทศก์จะกรอกกำหนดเองหลังจากยืนยัน Email OTP ในการลงทะเบียนครั้งแรก</p>
 
               <form id="adminUserAruForm" onsubmit="handleSaveUserAruRecord(event)" class="space-y-3">
-                <input type="hidden" id="aruAdminEditingRef" value="" />
-                <div>
-                  <label class="aru-label text-xs" for="aruAdminNidInput">รหัสบัตรประจำตัวประชาชน 13 หลัก (Username) <span class="req-star">*</span></label>
-                  <div class="relative">
-                    <input
-                      type="text"
-                      id="aruAdminNidInput"
-                      class="aru-input text-sm tracking-wider pr-14"
-                      placeholder="กรอกเลขบัตรประชาชน 13 หลัก"
-                      maxlength="17"
-                      inputmode="numeric"
-                    />
-                    <span id="aruAdminNidCounter" class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-stone-500">0/13</span>
-                  </div>
-                  <p id="aruAdminNidHelp" class="text-[11px] text-stone-500 mt-1">ใช้เป็นชื่อผู้ใช้งาน (User) สำหรับเข้าสู่ระบบ</p>
-                </div>
-
-                <div>
-                  <label class="aru-label text-xs" for="aruAdminPasswordInput">รหัสผ่านตั้งต้น (Password อย่างน้อย 6 ตัวอักษร) <span id="aruAdminPassReqStar" class="req-star">*</span></label>
-                  <input
-                    type="password"
-                    id="aruAdminPasswordInput"
-                    class="aru-input text-sm"
-                    placeholder="กำหนดรหัสผ่านอย่างน้อย 6 ตัวอักษร"
-                    minlength="6"
-                    autocomplete="new-password"
-                  />
-                  <p id="aruAdminPassHelp" class="text-[11px] text-stone-500 mt-1">กรณีแก้ไขบัญชีเดิม สามารถเว้นว่างไว้เพื่อใช้รหัสผ่านเดิมได้</p>
-                </div>
+                <input type="hidden" id="aruAdminEditingEmail" value="" />
 
                 <div>
                   <label class="aru-label text-xs" for="aruAdminEmailInput">อีเมล (email) <span class="req-star">*</span></label>
@@ -747,12 +719,12 @@
 
                 <label class="flex items-center gap-2.5 text-sm font-medium text-stone-800 cursor-pointer pt-1">
                   <input type="checkbox" id="aruAdminIsActiveInput" class="w-4 h-4 accent-emerald-700" checked />
-                  <span>เปิดใช้งานสิทธิ์ (is_active = TRUE)</span>
+                  <span>สิทธิ์เปิดใช้งาน (is_active = TRUE)</span>
                 </label>
 
                 <div class="flex gap-2 pt-1">
                   <button type="submit" class="flex-1 py-2.5 rounded-xl aru-btn-crimson font-heading font-semibold text-sm shadow-xs cursor-pointer">
-                    บันทึกบัญชี UserARU
+                    บันทึกข้อมูลตั้งต้น UserARU
                   </button>
                   <button type="button" onclick="resetAdminUserAruForm()" class="px-4 py-2.5 rounded-xl bg-white border border-stone-300 text-stone-700 text-sm font-semibold cursor-pointer">
                     ล้างฟอร์ม
@@ -770,33 +742,25 @@
                 </button>
               </div>
               <p class="text-xs text-stone-600 leading-relaxed">
-                รองรับหัวตาราง: <code>national_id</code> (13 หลัก), <code>password</code>, <code>email</code>, <code>title</code>, <code>name</code>, <code>role</code>, <code>is_active</code>
+                รองรับหัวตารางข้อมูลพื้นฐาน: <code>email</code>, <code>title</code>, <code>name</code>, <code>role</code>, <code>is_active</code>
               </p>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
-                  <label class="aru-label text-[11px]" for="uploadUsersAruMode">โหมดการนำเข้า</label>
-                  <select id="uploadUsersAruMode" class="aru-select text-xs">
-                    <option value="upsert">เพิ่มใหม่ / อัปเดตตามเลขบัตรฯ</option>
-                    <option value="replace_all">ล้างบัญชี UserARU เดิมทั้งหมดแล้วแทนที่</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="aru-label text-[11px]" for="uploadUsersAruDefaultPass">รหัสผ่านตั้งต้นกรณีไฟล์เว้นว่าง</label>
-                  <input type="text" id="uploadUsersAruDefaultPass" class="aru-input text-xs" placeholder="เว้นว่าง = 6 หลักท้ายเลขบัตรฯ" />
-                </div>
+                <select id="uploadUsersAruMode" class="aru-select text-xs">
+                  <option value="upsert">เพิ่มใหม่ / อัปเดตตามอีเมล (คงรหัสเดิม)</option>
+                  <option value="replace_all">ล้างรายชื่อเดิมทั้งหมดแล้วแทนที่</option>
+                </select>
+                <label class="px-4 py-2.5 rounded-xl bg-yellow-400 hover:bg-yellow-500 text-red-950 font-heading font-bold text-xs text-center cursor-pointer shadow-xs">
+                  เลือกไฟล์ Excel / CSV
+                  <input type="file" id="usersAruFileInput" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleUsersAruFileSelected(event)" />
+                </label>
               </div>
-
-              <label class="block w-full px-4 py-2.5 rounded-xl bg-yellow-400 hover:bg-yellow-500 text-red-950 font-heading font-bold text-xs text-center cursor-pointer shadow-xs">
-                เลือกไฟล์ Excel / CSV รายชื่ออาจารย์นิเทศก์
-                <input type="file" id="usersAruFileInput" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleUsersAruFileSelected(event)" />
-              </label>
 
               <!-- ตารางพรีวิวรายการก่อนยืนยันนำเข้า -->
               <div id="usersAruUploadPreviewBox" class="hidden p-3.5 rounded-xl bg-white border border-emerald-300 space-y-2.5 fade-in">
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span class="font-bold text-emerald-900">
-                    พร้อมนำเข้า <span id="usersAruUploadCount">0</span> บัญชี
+                    พร้อมนำเข้า <span id="usersAruUploadCount">0</span> รายชื่อ
                     <span id="usersAruUploadSkippedText" class="text-amber-700 font-medium"></span>
                   </span>
                   <button type="button" onclick="clearUsersAruUploadPreview()" class="text-red-700 hover:underline font-semibold cursor-pointer">ยกเลิก</button>
@@ -806,11 +770,11 @@
                   <table class="aru-table text-xs">
                     <thead>
                       <tr>
-                        <th class="text-left">Username (เลขบัตรฯ)</th>
-                        <th class="text-left">อีเมล</th>
-                        <th class="text-left">คำนำหน้า-ชื่อ</th>
-                        <th class="text-left">สิทธิ์</th>
-                        <th>รหัสผ่าน</th>
+                        <th class="text-left">อีเมล (email)</th>
+                        <th class="text-left">คำนำหน้า</th>
+                        <th class="text-left">ชื่อ-นามสกุล</th>
+                        <th class="text-left">สิทธิ์ประเภทผู้ประเมิน</th>
+                        <th>สิทธิ์ใช้งาน</th>
                       </tr>
                     </thead>
                     <tbody id="usersAruUploadPreviewBody"></tbody>
@@ -828,27 +792,27 @@
           <div class="lg:col-span-7">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div>
-                <h3 class="font-heading font-bold text-stone-900 text-base">รายชื่อบัญชีอาจารย์นิเทศก์ทั้งหมด (UserARU)</h3>
-                <p class="text-xs text-stone-600">ใช้เข้าสู่ระบบด้วยเลขบัตรประจำตัวประชาชนและรหัสผ่าน (คลิกแก้ไขเพื่อปรับข้อมูลหรือเปลี่ยนรหัสผ่านตั้งต้น)</p>
+                <h3 class="font-heading font-bold text-stone-900 text-base">รายชื่ออาจารย์นิเทศก์ทั้งหมด (UserARU)</h3>
+                <p class="text-xs text-stone-600">อาจารย์ที่มีชื่ออยู่ในตารางนี้สามารถยืนยัน Email OTP เพื่อกำหนดเลขบัตรประชาชนเป็น User และตั้งรหัสผ่านในครั้งแรก</p>
               </div>
-              <span id="usersAruCountBadge" class="px-3 py-1 rounded-full bg-red-100 text-red-950 text-xs font-bold border border-red-200">0 บัญชี</span>
+              <span id="usersAruCountBadge" class="px-3 py-1 rounded-full bg-red-100 text-red-950 text-xs font-bold border border-red-200">0 รายชื่อ</span>
             </div>
 
             <div class="overflow-x-auto border border-amber-200 rounded-xl max-h-[680px] overflow-y-auto">
               <table class="aru-table">
                 <thead>
                   <tr>
-                    <th class="text-left">Username (เลขบัตรฯ)</th>
-                    <th class="text-left">อีเมล</th>
+                    <th class="text-left">อีเมล (email)</th>
                     <th class="text-left">คำนำหน้า</th>
                     <th class="text-left">ชื่อ-นามสกุล</th>
-                    <th class="text-left">สิทธิ์ประเมิน</th>
-                    <th>สถานะ</th>
+                    <th class="text-left">สิทธิ์ประเภทผู้ประเมิน</th>
+                    <th>สถานะลงทะเบียน / User</th>
+                    <th>สิทธิ์</th>
                     <th>จัดการ</th>
                   </tr>
                 </thead>
                 <tbody id="usersAruManageTableBody">
-                  <tr><td colspan="7" class="text-center py-8 text-stone-500">ยังไม่มีบัญชีอาจารย์นิเทศก์ในตาราง UserARU</td></tr>
+                  <tr><td colspan="7" class="text-center py-8 text-stone-500">ยังไม่มีรายชื่ออาจารย์นิเทศก์ในตาราง UserARU</td></tr>
                 </tbody>
               </table>
             </div>

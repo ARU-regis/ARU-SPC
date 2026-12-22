@@ -474,6 +474,73 @@ function verifyEvaluatorOtp(emailInput, otpInput, portalMode) {
 // =========================================================================
 
 /**
+ * ดึงข้อมูลตั้งต้นของอาจารย์นิเทศก์ที่อนุญาตให้ลงทะเบียนครั้งแรก (ตรวจจาก UserARU ก่อน แล้วรองรับ Users)
+ */
+function findEligibleAruPreRegUser_(email) {
+  var existingAru = findUserAruByEmail_(email);
+  if (existingAru) {
+    var alreadyDone = Boolean(existingAru.national_id && existingAru.password_hash);
+    if (alreadyDone) {
+      return {
+        eligible: false,
+        alreadyRegistered: true,
+        message: 'อีเมลนี้ลงทะเบียนสร้างบัญชี UserARU เรียบร้อยแล้ว กรุณาเข้าสู่ระบบด้วยเลขบัตรประจำตัวประชาชนและรหัสผ่าน (หรือกดลืมรหัสผ่าน)'
+      };
+    }
+    if (!existingAru.is_active) {
+      return {
+        eligible: false,
+        message: 'บัญชีนี้ถูกปิดใช้งานชั่วคราว กรุณาติดต่อผู้ดูแลระบบ'
+      };
+    }
+    var aruRolesFromSheet = filterAruSupervisorRoles(existingAru.role);
+    if (aruRolesFromSheet.length === 0) {
+      aruRolesFromSheet = ARU_SUPERVISOR_TYPES.slice();
+    }
+    return {
+      eligible: true,
+      source: 'UserARU',
+      rowNumber: existingAru.rowNumber,
+      email: existingAru.email,
+      title: existingAru.title || '',
+      name: existingAru.name || '',
+      aruRoles: aruRolesFromSheet
+    };
+  }
+
+  // Fallback: รองรับกรณีผู้ดูแลระบบเพิ่มสิทธิ์อาจารย์นิเทศก์ไว้ในชีต Users
+  var baseUser = findUserByEmail_(email);
+  if (!baseUser) {
+    return {
+      eligible: false,
+      message: 'ไม่พบอีเมลนี้ในรายชื่ออาจารย์นิเทศก์ตั้งต้น (UserARU) กรุณาติดต่อผู้ดูแลระบบเพื่อเพิ่มข้อมูลพื้นฐานก่อนลงทะเบียน'
+    };
+  }
+  if (!baseUser.is_active) {
+    return {
+      eligible: false,
+      message: 'บัญชีนี้ถูกปิดใช้งานชั่วคราว กรุณาติดต่อผู้ดูแลระบบ'
+    };
+  }
+  var aruRoles = filterAruSupervisorRoles(baseUser.role);
+  if (aruRoles.length === 0) {
+    return {
+      eligible: false,
+      message: 'อีเมลนี้ได้รับสิทธิ์เฉพาะ "ครูพี่เลี้ยง" กรุณาเข้าใช้งานผ่านเมนู "ครูพี่เลี้ยง (Email OTP)" แทน'
+    };
+  }
+  return {
+    eligible: true,
+    source: 'Users',
+    rowNumber: null,
+    email: baseUser.email,
+    title: baseUser.title || '',
+    name: baseUser.name || '',
+    aruRoles: aruRoles
+  };
+}
+
+/**
  * ขอรหัส Email OTP สำหรับการลงทะเบียนเข้าใช้งานครั้งแรกของอาจารย์นิเทศก์ (UserARU)
  */
 function requestAruRegisterOtp(emailInput) {
@@ -483,53 +550,29 @@ function requestAruRegisterOtp(emailInput) {
       return { success: false, message: 'กรุณากรอกรูปแบบอีเมลให้ถูกต้อง' };
     }
 
-    // ตรวจสอบว่าเคยลงทะเบียนใน UserARU แล้วหรือยัง
-    var existingAru = findUserAruByEmail_(email);
-    if (existingAru) {
+    var check = findEligibleAruPreRegUser_(email);
+    if (!check.eligible) {
       return {
         success: false,
-        alreadyRegistered: true,
-        message: 'อีเมลนี้ลงทะเบียนสร้างบัญชี UserARU เรียบร้อยแล้ว กรุณาเข้าสู่ระบบด้วยเลขบัตรประจำตัวประชาชนและรหัสผ่าน (หรือกดลืมรหัสผ่าน)'
+        alreadyRegistered: Boolean(check.alreadyRegistered),
+        message: check.message
       };
     }
 
-    // ตรวจสอบสิทธิ์จากชีต Users ว่าเป็นอาจารย์นิเทศก์ที่มีสิทธิ์ใช้งาน
-    var baseUser = findUserByEmail_(email);
-    if (!baseUser) {
-      return {
-        success: false,
-        message: 'ไม่พบอีเมลนี้ในรายชื่อผู้มีสิทธิ์ประเมิน (Users) กรุณาติดต่อผู้ดูแลระบบเพื่อเพิ่มสิทธิ์ก่อนลงทะเบียน'
-      };
-    }
-    if (!baseUser.is_active) {
-      return {
-        success: false,
-        message: 'บัญชีนี้ถูกปิดใช้งานชั่วคราว กรุณาติดต่อผู้ดูแลระบบ'
-      };
-    }
-
-    var aruRoles = filterAruSupervisorRoles(baseUser.role);
-    if (aruRoles.length === 0) {
-      return {
-        success: false,
-        message: 'อีเมลนี้ได้รับสิทธิ์เฉพาะ "ครูพี่เลี้ยง" กรุณาเข้าใช้งานผ่านเมนู "ครูพี่เลี้ยง (Email OTP)" แทน'
-      };
-    }
-
-    var displayName = ((baseUser.title ? baseUser.title + ' ' : '') + (baseUser.name || '')).trim() || email;
+    var displayName = ((check.title ? check.title + ' ' : '') + (check.name || '')).trim() || email;
     var sendRes = sendOtpEmailAndCache_(
       email,
       displayName,
-      aruRoles.join(', '),
+      check.aruRoles.join(', '),
       'ลงทะเบียนเข้าใช้งานครั้งแรก (อาจารย์นิเทศก์ฯ)',
       'ARU_REG'
     );
     if (!sendRes.success) return sendRes;
 
     sendRes.prefill = {
-      title: baseUser.title || '',
-      name: baseUser.name || '',
-      role: aruRoles.join(', ')
+      title: check.title || '',
+      name: check.name || '',
+      role: check.aruRoles.join(', ')
     };
     return sendRes;
   } catch (err) {
@@ -556,26 +599,17 @@ function verifyAruRegisterOtp(emailInput, otpInput) {
       return { success: false, expired: Boolean(otpCheck.expired), message: otpCheck.message };
     }
 
-    if (findUserAruByEmail_(email)) {
+    var check = findEligibleAruPreRegUser_(email);
+    if (!check.eligible) {
       return {
         success: false,
-        alreadyRegistered: true,
-        message: 'อีเมลนี้ลงทะเบียนสร้างบัญชี UserARU เรียบร้อยแล้ว กรุณาเข้าสู่ระบบแทน'
+        alreadyRegistered: Boolean(check.alreadyRegistered),
+        message: check.message
       };
     }
 
-    var baseUser = findUserByEmail_(email);
-    if (!baseUser || !baseUser.is_active) {
-      return { success: false, message: 'ไม่พบสิทธิ์การใช้งานในตาราง Users หรือบัญชีถูกปิดใช้งานแล้ว' };
-    }
-
-    var aruRoles = filterAruSupervisorRoles(baseUser.role);
-    if (aruRoles.length === 0) {
-      return { success: false, message: 'บัญชีนี้ไม่มีสิทธิ์ประเมินในกลุ่มอาจารย์นิเทศก์วิชาชีพครูหรือวิชาเอก' };
-    }
-
     var nowMs = new Date().getTime();
-    var regTtlSec = 900; // 15 นาทีสำหรับกรอกข้อมูลลงทะเบียนต่อ
+    var regTtlSec = 900; // 15 นาทีสำหรับกรอกรหัสบัตรประชาชนและตั้งรหัสผ่านต่อ
     var regToken = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '') + '_' + nowMs;
     CacheService.getScriptCache().put('ARU_REG_TOKEN_' + regToken, JSON.stringify({
       email: email,
@@ -588,11 +622,11 @@ function verifyAruRegisterOtp(emailInput, otpInput) {
       email: email,
       maskedEmail: maskEmail(email),
       prefill: {
-        title: baseUser.title || '',
-        name: baseUser.name || '',
-        role: aruRoles.join(', ')
+        title: check.title || '',
+        name: check.name || '',
+        role: check.aruRoles.join(', ')
       },
-      message: 'ยืนยันรหัส Email OTP เรียบร้อยแล้ว กรุณากรอกข้อมูลเพื่อสร้างบัญชีเข้าใช้งาน'
+      message: 'ยืนยันรหัส Email OTP เรียบร้อยแล้ว กรุณากรอกรหัสบัตรประจำตัวประชาชนและกำหนดรหัสผ่าน'
     };
   } catch (err) {
     return {
@@ -666,20 +700,13 @@ function completeAruRegistration(payload) {
     email = verifiedEmail;
     lock.waitLock(15000);
 
-    var baseUser = findUserByEmail_(email);
-    if (!baseUser || !baseUser.is_active) {
-      return { success: false, message: 'ไม่พบสิทธิ์การใช้งานในตาราง Users หรือบัญชีถูกปิดใช้งานแล้ว' };
+    var check = findEligibleAruPreRegUser_(email);
+    if (!check.eligible) {
+      return { success: false, message: check.message };
     }
 
-    var aruRoles = filterAruSupervisorRoles(baseUser.role);
-    if (aruRoles.length === 0) {
-      return { success: false, message: 'บัญชีนี้ไม่มีสิทธิ์ประเมินในกลุ่มอาจารย์นิเทศก์วิชาชีพครูหรือวิชาเอก' };
-    }
-
-    if (findUserAruByEmail_(email)) {
-      return { success: false, message: 'อีเมลนี้ถูกลงทะเบียนใน UserARU แล้ว กรุณาเข้าสู่ระบบแทน' };
-    }
-    if (findUserAruByNationalId_(cleanId)) {
+    var existingByNid = findUserAruByNationalId_(cleanId);
+    if (existingByNid && existingByNid.email !== email) {
       return { success: false, message: 'รหัสบัตรประจำตัวประชาชนนี้ถูกลงทะเบียนเป็นชื่อผู้ใช้งานแล้ว กรุณาเข้าสู่ระบบแทน' };
     }
 
@@ -688,8 +715,9 @@ function completeAruRegistration(payload) {
       cache.remove('ARU_REG_TOKEN_' + regToken);
     }
 
-    var finalTitle = title || baseUser.title || '';
-    var finalName = name || baseUser.name || email;
+    var finalTitle = title || check.title || '';
+    var finalName = name || check.name || email;
+    var aruRoles = check.aruRoles;
     var roleText = aruRoles.join(', ');
     var encryptedNid = encryptNationalId(cleanId);
     var maskedNid = maskNationalId(cleanId);
@@ -698,10 +726,10 @@ function completeAruRegistration(payload) {
 
     var ss = ensureSheetsExist();
     var sheet = ss.getSheetByName(SHEET_NAMES.USER_ARU);
-    var nextRow = sheet.getLastRow() + 1;
-    sheet.getRange(nextRow, 1, 1, 7).setNumberFormat('@');
-    sheet.getRange(nextRow, 9, 1, 1).setNumberFormat('@');
-    sheet.getRange(nextRow, 1, 1, USER_ARU_HEADERS.length).setValues([[
+    var targetRow = check.source === 'UserARU' && check.rowNumber ? check.rowNumber : (sheet.getLastRow() + 1);
+    sheet.getRange(targetRow, 1, 1, 7).setNumberFormat('@');
+    sheet.getRange(targetRow, 9, 1, 1).setNumberFormat('@');
+    sheet.getRange(targetRow, 1, 1, USER_ARU_HEADERS.length).setValues([[
       encryptedNid,
       maskedNid,
       pwHash,

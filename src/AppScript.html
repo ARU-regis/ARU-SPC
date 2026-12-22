@@ -262,10 +262,9 @@
       }
     });
 
-    // กรองช่องกรอกเลขบัตรประชาชน 13 หลักของหน้า Login / ลงทะเบียน / ตั้งต้น UserARU
+    // กรองช่องกรอกเลขบัตรประชาชน 13 หลักของหน้า Login / ลงทะเบียน UserARU
     setupCitizenIdFormatter('aruLoginNationalId', 'aruLoginNidCounter');
     setupCitizenIdFormatter('aruRegNationalIdInput', 'aruRegNidCounter');
-    setupCitizenIdFormatter('aruAdminNidInput', 'aruAdminNidCounter');
 
     // ปิดเมนูดรอปดาวน์เมื่อคลิกพื้นที่อื่น
     document.addEventListener('click', (evt) => {
@@ -3253,19 +3252,10 @@
   function resetAdminUserAruForm() {
     const form = document.getElementById('adminUserAruForm');
     if (form) form.reset();
-    const refEl = document.getElementById('aruAdminEditingRef');
-    if (refEl) refEl.value = '';
+    const emailRefEl = document.getElementById('aruAdminEditingEmail');
+    if (emailRefEl) emailRefEl.value = '';
     const badge = document.getElementById('aruAdminEditingBadge');
     if (badge) badge.classList.add('hidden');
-    const passStar = document.getElementById('aruAdminPassReqStar');
-    if (passStar) passStar.classList.remove('hidden');
-    const nidHelp = document.getElementById('aruAdminNidHelp');
-    if (nidHelp) nidHelp.textContent = 'ใช้เป็นชื่อผู้ใช้งาน (User) สำหรับเข้าสู่ระบบ';
-    const counter = document.getElementById('aruAdminNidCounter');
-    if (counter) {
-      counter.textContent = '0/13';
-      counter.className = 'absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-stone-500';
-    }
     const chk = document.getElementById('aruAdminIsActiveInput');
     if (chk) chk.checked = true;
     onAdminUserAruTitleChange();
@@ -3276,21 +3266,10 @@
     const u = list.find(item => item.email === email);
     if (!u) return;
 
-    document.getElementById('aruAdminEditingRef').value = u.user_ref || '';
+    document.getElementById('aruAdminEditingEmail').value = u.email || '';
     const badge = document.getElementById('aruAdminEditingBadge');
     if (badge) badge.classList.remove('hidden');
-    const passStar = document.getElementById('aruAdminPassReqStar');
-    if (passStar) passStar.classList.add('hidden');
 
-    const nidEl = document.getElementById('aruAdminNidInput');
-    if (nidEl) {
-      nidEl.value = '';
-      nidEl.placeholder = `คงเดิม (${u.national_id_masked || '-'}) หรือกรอกเลข 13 หลักใหม่`;
-    }
-    const nidHelp = document.getElementById('aruAdminNidHelp');
-    if (nidHelp) nidHelp.textContent = `เลขบัตรฯ ปัจจุบัน: ${u.national_id_masked || '-'} (เว้นว่างไว้เพื่อใช้เลขบัตรฯ เดิม)`;
-
-    document.getElementById('aruAdminPasswordInput').value = '';
     document.getElementById('aruAdminEmailInput').value = u.email || '';
 
     const titleSel = document.getElementById('aruAdminTitleInput');
@@ -3325,9 +3304,7 @@
 
   async function handleSaveUserAruRecord(event) {
     event.preventDefault();
-    const editingRef = document.getElementById('aruAdminEditingRef').value.trim();
-    const nidDigits = String(document.getElementById('aruAdminNidInput').value || '').replace(/\D/g, '');
-    const password = document.getElementById('aruAdminPasswordInput').value;
+    const editingEmail = document.getElementById('aruAdminEditingEmail').value.trim().toLowerCase();
     const email = document.getElementById('aruAdminEmailInput').value.trim().toLowerCase();
     const titleSelVal = document.getElementById('aruAdminTitleInput').value;
     const title = titleSelVal === '__OTHER__'
@@ -3337,29 +3314,10 @@
     const role = document.getElementById('aruAdminRoleInput').value;
     const isActive = document.getElementById('aruAdminIsActiveInput').checked;
 
-    if (!editingRef && nidDigits.length !== 13) {
-      Swal.fire({ icon: 'warning', title: 'เลขบัตรประชาชนไม่ครบ', text: 'กรุณากรอกรหัสบัตรประจำตัวประชาชนให้ครบ 13 หลัก' });
-      return;
-    }
-    if (nidDigits && nidDigits.length !== 13) {
-      Swal.fire({ icon: 'warning', title: 'เลขบัตรประชาชนไม่ครบ', text: 'หากต้องการเปลี่ยนเลขบัตรฯ กรุณากรอกให้ครบ 13 หลัก' });
-      return;
-    }
-    if (!editingRef && password.length < 6) {
-      Swal.fire({ icon: 'warning', title: 'รหัสผ่านสั้นเกินไป', text: 'กรุณากำหนดรหัสผ่านตั้งต้นอย่างน้อย 6 ตัวอักษร' });
-      return;
-    }
-    if (password && password.length < 6) {
-      Swal.fire({ icon: 'warning', title: 'รหัสผ่านสั้นเกินไป', text: 'รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร' });
-      return;
-    }
-
-    setLoading(true, 'กำลังบันทึกบัญชีตั้งต้นอาจารย์นิเทศก์ (UserARU)...');
+    setLoading(true, 'กำลังบันทึกข้อมูลพื้นฐานอาจารย์นิเทศก์ (UserARU)...');
     try {
       const res = await runServer('saveUserAruRecord', AppState.adminToken, {
-        editing_ref: editingRef,
-        national_id: nidDigits,
-        password: password,
+        editing_email: editingEmail,
         email: email,
         title: title,
         name: name,
@@ -3371,7 +3329,7 @@
         if (AppState.adminData) AppState.adminData.usersAru = res.usersAru || [];
         renderUsersAruManageTable(res.usersAru || []);
         resetAdminUserAruForm();
-        Swal.fire({ icon: 'success', title: 'บันทึกสำเร็จ', text: res.message, timer: 2200, showConfirmButton: false });
+        Swal.fire({ icon: 'success', title: 'บันทึกสำเร็จ', text: res.message, timer: 2500, showConfirmButton: false });
       } else if (res && res.unauthorized) {
         forceAdminSessionExpiredLogout(res.message);
       } else {
@@ -3386,25 +3344,30 @@
   function renderUsersAruManageTable(list) {
     const tbody = document.getElementById('usersAruManageTableBody');
     const badge = document.getElementById('usersAruCountBadge');
-    if (badge) badge.textContent = `${(list || []).length} บัญชี`;
+    if (badge) badge.textContent = `${(list || []).length} รายชื่อ`;
     if (!tbody) return;
 
     if (!list || list.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-stone-500">ยังไม่มีบัญชีอาจารย์นิเทศก์ในตาราง UserARU</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-stone-500">ยังไม่มีรายชื่ออาจารย์นิเทศก์ในตาราง UserARU</td></tr>';
       return;
     }
 
     tbody.innerHTML = list.map(u => {
       const statusBtn = u.is_active
-        ? `<button type="button" onclick="handleToggleUserAruActive('${escapeHtml(u.email)}', false)" class="px-2.5 py-1 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-semibold cursor-pointer">ใช้งานอยู่</button>`
+        ? `<button type="button" onclick="handleToggleUserAruActive('${escapeHtml(u.email)}', false)" class="px-2.5 py-1 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-semibold cursor-pointer">เปิดใช้งาน</button>`
         : `<button type="button" onclick="handleToggleUserAruActive('${escapeHtml(u.email)}', true)" class="px-2.5 py-1 rounded-full bg-stone-200 hover:bg-stone-300 text-stone-700 text-xs font-semibold cursor-pointer">ระงับสิทธิ์</button>`;
+
+      const regCell = u.is_registered
+        ? `<div class="space-y-0.5"><div class="font-mono text-xs text-stone-800 font-semibold">${escapeHtml(u.national_id_masked || '-')}</div><span class="inline-block px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">ลงทะเบียนแล้ว</span></div>`
+        : `<span class="inline-block px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-semibold">รอลงทะเบียน OTP ครั้งแรก</span>`;
+
       return `
         <tr>
-          <td class="font-mono text-xs text-stone-800 font-semibold">${escapeHtml(u.national_id_masked || '-')}</td>
-          <td class="font-mono text-xs text-red-900">${escapeHtml(u.email)}</td>
+          <td class="font-mono text-xs text-red-900 font-semibold">${escapeHtml(u.email)}</td>
           <td class="text-xs text-stone-700">${escapeHtml(u.title || '-')}</td>
           <td class="font-semibold text-stone-900 text-xs">${escapeHtml(u.name || '-')}</td>
           <td class="text-xs text-stone-700">${escapeHtml(u.role || '-')}</td>
+          <td class="text-center">${regCell}</td>
           <td class="text-center">${statusBtn}</td>
           <td class="text-center">
             <div class="inline-flex gap-1.5">
@@ -3420,8 +3383,6 @@
   function downloadUsersAruTemplate() {
     const sample = [
       {
-        national_id: '1149900111222',
-        password: 'aru123456',
         email: 'supervisor1@aru.ac.th',
         title: 'อาจารย์ ดร.',
         name: 'สมชาย ใจดี',
@@ -3429,8 +3390,6 @@
         is_active: true
       },
       {
-        national_id: '1149900333444',
-        password: '',
         email: 'major.sup@gmail.com',
         title: 'ผศ.',
         name: 'สมหญิง รักเรียน',
@@ -3438,8 +3397,6 @@
         is_active: true
       },
       {
-        national_id: '1149900555666',
-        password: '',
         email: 'both.sup@aru.ac.th',
         title: 'รศ.ดร.',
         name: 'วิชัย พัฒนา',
@@ -3448,9 +3405,7 @@
       }
     ];
     const ws = XLSX.utils.json_to_sheet(sample);
-    ws['!cols'] = [
-      { wch: 20 }, { wch: 16 }, { wch: 26 }, { wch: 15 }, { wch: 22 }, { wch: 42 }, { wch: 12 }
-    ];
+    ws['!cols'] = [{ wch: 28 }, { wch: 16 }, { wch: 24 }, { wch: 44 }, { wch: 12 }];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'UserARU');
     XLSX.writeFile(wb, 'แม่แบบรายชื่อตั้งต้น_UserARU_ARU-SPC.xlsx');
@@ -3480,31 +3435,26 @@
         const parsed = [];
         let skipped = 0;
         rows.forEach(r => {
-          const nid = pick(r, [
-            'national_id', 'username_national_id', 'username', 'citizen_id', 'idcard', 'cid',
-            'เลขบัตรประจำตัวประชาชน', 'เลขบัตรประชาชน', 'รหัสบัตรประจำตัวประชาชน', 'บัตรประชาชน'
-          ]).replace(/\D/g, '');
           const email = pick(r, ['email', 'อีเมล', 'e-mail']).toLowerCase();
-          if (nid.length !== 13 || !email || !email.includes('@')) {
+          if (!email || !email.includes('@')) {
             skipped++;
             return;
           }
+          const rawActive = pick(r, ['is_active', 'active', 'สถานะ', 'สิทธิ์ใช้งาน']);
           parsed.push({
-            national_id: nid,
-            password: pick(r, ['password', 'รหัสผ่าน', 'รหัสผ่านตั้งต้น']),
             email: email,
             title: pick(r, ['title', 'คำนำหน้า', 'คำนำหน้าชื่อ', 'prefix']),
             name: pick(r, ['name', 'ชื่อ-นามสกุล', 'ชื่อ', 'ชื่อผู้ประเมิน']) || email,
-            role: pick(r, ['role', 'บทบาท', 'สิทธิ์', 'สิทธิ์ประเมิน', 'ประเภทผู้ประเมิน']) || 'อาจารย์นิเทศก์วิชาชีพครู, อาจารย์นิเทศก์วิชาเอก',
-            is_active: pick(r, ['is_active', 'active', 'สถานะ'])
+            role: pick(r, ['role', 'บทบาท', 'สิทธิ์', 'สิทธิ์ประเมิน', 'สิทธิ์ประเภทผู้ประเมิน', 'ประเภทผู้ประเมิน']) || 'อาจารย์นิเทศก์วิชาชีพครู, อาจารย์นิเทศก์วิชาเอก',
+            is_active: rawActive
           });
         });
 
         if (parsed.length === 0) {
           Swal.fire({
             icon: 'warning',
-            title: 'ไม่พบรายชื่อที่สมบูรณ์ในไฟล์',
-            text: 'กรุณาตรวจสอบว่าไฟล์มีคอลัมน์ national_id (13 หลัก) และ email ที่ถูกต้อง'
+            title: 'ไม่พบอีเมลที่ถูกต้องในไฟล์',
+            text: 'กรุณาตรวจสอบว่าไฟล์มีคอลัมน์ email, title, name, role, is_active'
           });
           return;
         }
@@ -3516,23 +3466,22 @@
           skipEl.textContent = skipped > 0 ? `(ข้ามข้อมูลไม่ครบ ${skipped} แถว)` : '';
         }
 
-        const defaultPass = String((document.getElementById('uploadUsersAruDefaultPass') || {}).value || '').trim();
         const previewBody = document.getElementById('usersAruUploadPreviewBody');
         if (previewBody) {
           previewBody.innerHTML = parsed.map(item => {
-            const fullName = ((item.title ? item.title + ' ' : '') + item.name).trim();
-            const pwLabel = item.password && item.password.length >= 6
-              ? '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">กำหนดในไฟล์</span>'
-              : (defaultPass
-                ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-semibold">ใช้รหัสตั้งต้น</span>'
-                : '<span class="px-1.5 py-0.5 rounded bg-stone-100 text-stone-700">6 หลักท้ายบัตรฯ</span>');
+            const isAct = item.is_active === ''
+              ? true
+              : ['true', '1', 'yes', 'y', 'active', 'ใช้งาน', 'เปิดใช้งาน'].includes(String(item.is_active).trim().toLowerCase());
+            const actBadge = isAct
+              ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">เปิดใช้งาน</span>'
+              : '<span class="px-2 py-0.5 rounded-full bg-stone-200 text-stone-700 font-semibold">ระงับสิทธิ์</span>';
             return `
               <tr>
-                <td class="font-mono">${escapeHtml(maskNationalIdClient(item.national_id))}</td>
                 <td class="font-mono text-red-900">${escapeHtml(item.email)}</td>
-                <td>${escapeHtml(fullName)}</td>
+                <td>${escapeHtml(item.title || '-')}</td>
+                <td class="font-semibold">${escapeHtml(item.name)}</td>
                 <td>${escapeHtml(item.role)}</td>
-                <td class="text-center">${pwLabel}</td>
+                <td class="text-center">${actBadge}</td>
               </tr>
             `;
           }).join('');
@@ -3559,18 +3508,12 @@
   async function confirmUploadUsersAru() {
     if (!AppState.pendingUploadUsersAru || AppState.pendingUploadUsersAru.length === 0) return;
     const mode = document.getElementById('uploadUsersAruMode').value;
-    const defaultPass = String((document.getElementById('uploadUsersAruDefaultPass') || {}).value || '').trim();
-
-    if (defaultPass && defaultPass.length < 6) {
-      Swal.fire({ icon: 'warning', title: 'รหัสผ่านตั้งต้นสั้นเกินไป', text: 'กรุณาระบุรหัสผ่านตั้งต้นอย่างน้อย 6 ตัวอักษร หรือเว้นว่างไว้เพื่อใช้ 6 หลักท้ายเลขบัตรฯ' });
-      return;
-    }
 
     if (mode === 'replace_all') {
       const ok = await Swal.fire({
         icon: 'warning',
-        title: 'ยืนยันการแทนที่บัญชี UserARU เดิมทั้งหมด?',
-        text: `ระบบจะล้างรายชื่อใน UserARU เดิมทั้งหมด แล้วนำเข้าใหม่ ${AppState.pendingUploadUsersAru.length} บัญชี`,
+        title: 'ยืนยันการแทนที่รายชื่อ UserARU เดิมทั้งหมด?',
+        text: `ระบบจะล้างรายชื่อใน UserARU เดิมทั้งหมด แล้วนำเข้าใหม่ ${AppState.pendingUploadUsersAru.length} รายชื่อ`,
         showCancelButton: true,
         confirmButtonText: 'ยืนยันแทนที่',
         cancelButtonText: 'ยกเลิก',
@@ -3579,9 +3522,9 @@
       if (!ok.isConfirmed) return;
     }
 
-    setLoading(true, `กำลังเข้ารหัสและนำเข้าบัญชี UserARU จำนวน ${AppState.pendingUploadUsersAru.length} บัญชี...`);
+    setLoading(true, `กำลังนำเข้าข้อมูลพื้นฐาน UserARU จำนวน ${AppState.pendingUploadUsersAru.length} รายชื่อ...`);
     try {
-      const res = await runServer('uploadUserAruBatch', AppState.adminToken, AppState.pendingUploadUsersAru, mode, defaultPass);
+      const res = await runServer('uploadUserAruBatch', AppState.adminToken, AppState.pendingUploadUsersAru, mode);
       setLoading(false);
       if (res && res.success) {
         clearUsersAruUploadPreview();
@@ -3589,8 +3532,8 @@
         renderUsersAruManageTable(res.usersAru || []);
         Swal.fire({
           icon: 'success',
-          title: 'นำเข้าบัญชี UserARU สำเร็จ!',
-          html: `นำเข้า <strong>${res.stats.processed}</strong> บัญชี (เพิ่มใหม่ ${res.stats.inserted} / อัปเดต ${res.stats.updated})<br>รวมทั้งหมดใน UserARU: <strong>${res.stats.totalInDatabase}</strong> บัญชี`
+          title: 'นำเข้าข้อมูลตั้งต้น UserARU สำเร็จ!',
+          html: `นำเข้า <strong>${res.stats.processed}</strong> รายชื่อ (เพิ่มใหม่ ${res.stats.inserted} / อัปเดต ${res.stats.updated})<br>รวมทั้งหมดใน UserARU: <strong>${res.stats.totalInDatabase}</strong> รายชื่อ`
         });
       } else if (res && res.unauthorized) {
         forceAdminSessionExpiredLogout(res.message);
