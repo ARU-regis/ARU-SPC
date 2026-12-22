@@ -135,18 +135,37 @@
   // 2. State ของแอปพลิเคชัน
   // =========================================================================
   const ADMIN_SESSION_MAX_MS = 30 * 60 * 1000; // 30 นาที
+  const EVAL_SESSION_MAX_MS = 60 * 60 * 1000; // 60 นาที
+
+  let _savedEvalUser = null;
+  try {
+    _savedEvalUser = JSON.parse(sessionStorage.getItem('ARU_SPC_EVAL_USER') || 'null');
+  } catch (e) {
+    _savedEvalUser = null;
+  }
 
   const AppState = {
     currentView: window.INITIAL_PAGE || 'eval',
     matchedStudentRecords: [],
     selectedStudent: null,
+    // สถานะการยืนยันตัวตนผู้ประเมินด้วย Email OTP
+    evalToken: sessionStorage.getItem('ARU_SPC_EVAL_TOKEN') || '',
+    evalExpiresAt: Number(sessionStorage.getItem('ARU_SPC_EVAL_EXPIRES_AT')) || 0,
+    evalUser: _savedEvalUser,
+    evalSessionInterval: null,
+    otpPendingEmail: '',
+    otpExpiresAt: 0,
+    otpCooldownUntil: 0,
+    otpTimerInterval: null,
+    // สถานะผู้ดูแลระบบ (Admin)
     adminToken: sessionStorage.getItem('ARU_SPC_ADMIN_TOKEN') || '',
     adminExpiresAt: Number(sessionStorage.getItem('ARU_SPC_ADMIN_EXPIRES_AT')) || 0,
     adminSessionInterval: null,
     adminWarnedTwoMin: false,
     revealFullNationalId: false,
     adminData: null,
-    pendingUploadRows: []
+    pendingUploadRows: [],
+    pendingUploadUsers: []
   };
 
   // =========================================================================
@@ -213,17 +232,25 @@
     const uploadYearInput = document.getElementById('uploadDefaultYear');
     if (uploadYearInput) uploadYearInput.value = String(thaiYear);
 
-    // ตรวจสอบการหมดอายุเซสชัน Admin ทันทีเมื่อกลับมาเปิดแท็บหรือโฟกัสหน้าต่าง
+    // ตรวจสอบการหมดอายุเซสชัน Admin และผู้ประเมินทันทีเมื่อกลับมาเปิดแท็บหรือโฟกัสหน้าต่าง
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && AppState.adminToken) {
-        checkAdminSessionTick();
+      if (!document.hidden) {
+        if (AppState.adminToken) checkAdminSessionTick();
+        if (AppState.evalToken) checkEvaluatorSessionTick();
       }
     });
     window.addEventListener('focus', () => {
-      if (AppState.adminToken) {
-        checkAdminSessionTick();
-      }
+      if (AppState.adminToken) checkAdminSessionTick();
+      if (AppState.evalToken) checkEvaluatorSessionTick();
     });
+
+    // กรองช่องกรอกรหัส OTP ให้รับเฉพาะตัวเลข 6 หลัก
+    const otpCodeEl = document.getElementById('otpCodeInput');
+    if (otpCodeEl) {
+      otpCodeEl.addEventListener('input', () => {
+        otpCodeEl.value = otpCodeEl.value.replace(/\D/g, '').slice(0, 6);
+      });
+    }
 
     switchMainView(AppState.currentView);
   });
@@ -259,6 +286,8 @@
       btnEval.classList.remove('bg-white/15', 'hover:bg-white/25', 'text-white', 'border', 'border-white/25');
       btnAdmin.classList.remove('bg-yellow-400', 'text-red-950', 'font-bold', 'shadow');
       btnAdmin.classList.add('bg-white/15', 'hover:bg-white/25', 'text-white', 'border', 'border-white/25');
+
+      initEvaluatorOtpView();
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -527,10 +556,14 @@
     setLoading(true, 'กำลังค้นหาข้อมูลนักศึกษาและตรวจสอบสถานะการประเมิน...');
 
     try {
-      const res = await runServer('findStudentByNationalId', cleanId, evaluatorType);
+      const res = await runServer('findStudentByNationalId', cleanId, evaluatorType, AppState.evalToken);
       setLoading(false);
 
       if (!res || !res.success) {
+        if (res && res.unauthorized) {
+          handleEvaluatorLogout(true, res.message);
+          return;
+        }
         workflow.classList.add('hidden');
         errText.textContent = (res && res.message) ? res.message : 'ไม่พบข้อมูลนักศึกษาในระบบ';
         errBox.classList.remove('hidden');
@@ -800,15 +833,20 @@
       teaching_subject: document.getElementById('teachingSubject').value.trim(),
       major_relation: document.getElementById('majorRelation').value.trim(),
       scores: scoreData.scores,
-      certified: true
+      certified: true,
+      eval_token: AppState.evalToken
     };
 
     setLoading(true, `กำลังบันทึกข้อมูลเข้าระบบ (${evaluatorType})...`);
     try {
-      const res = await runServer('submitEvaluation', payload);
+      const res = await runServer('submitEvaluation', payload, AppState.evalToken);
       setLoading(false);
 
       if (!res || !res.success) {
+        if (res && res.unauthorized) {
+          handleEvaluatorLogout(true, res.message);
+          return;
+        }
         if (res && res.alreadyEvaluated) {
           Swal.fire({
             icon: 'info',
@@ -895,7 +933,7 @@
     AppState.adminData = null;
     AppState.revealFullNationalId = false;
     updateNationalIdToggleBtnUi();
-    const tbodyIds = ['evalsTableBody', 'studentSummaryTableBody', 'studentsManageTableBody', 'reportTableBody'];
+    const tbodyIds = ['evalsTableBody', 'studentSummaryTableBody', 'studentsManageTableBody', 'reportTableBody', 'usersManageTableBody'];
     tbodyIds.forEach(id => {
       const el = document.getElementById(id);
       if (el) el.innerHTML = '';
@@ -1102,6 +1140,7 @@
       report: { btn: 'tabBtnReport', panel: 'adminTabReport' },
       summary: { btn: 'tabBtnStudentsSummary', panel: 'adminTabSummary' },
       upload: { btn: 'tabBtnUpload', panel: 'adminTabUpload' },
+      users: { btn: 'tabBtnUsers', panel: 'adminTabUsers' },
       settings: { btn: 'tabBtnSettings', panel: 'adminTabSettings' }
     };
 
@@ -1162,6 +1201,7 @@
       renderReportTable(res.reportRows);
       renderStudentSummaryTable(res.studentSummaries);
       renderStudentsManageTable(res.studentSummaries);
+      renderUsersManageTable(res.users || []);
     } catch (err) {
       setLoading(false);
       Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: err.message });
@@ -2031,6 +2071,540 @@
         forceAdminSessionExpiredLogout(res.message);
       } else {
         Swal.fire({ icon: 'error', title: 'ไม่สำเร็จ', text: (res && res.message) || 'เกิดข้อผิดพลาด' });
+      }
+    } catch (err) {
+      setLoading(false);
+      Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: err.message });
+    }
+  }
+
+  // =========================================================================
+  // 11. ระบบยืนยันตัวตนผู้ประเมินด้วย Email OTP (Frontend)
+  // =========================================================================
+  const ALL_EVALUATOR_TYPES = [
+    'อาจารย์นิเทศก์วิชาชีพครู',
+    'อาจารย์นิเทศก์วิชาเอก',
+    'ครูพี่เลี้ยง'
+  ];
+
+  function showOtpGateError(msg) {
+    const box = document.getElementById('otpGateErrorBox');
+    if (!box) return;
+    if (!msg) {
+      box.classList.add('hidden');
+      box.textContent = '';
+    } else {
+      box.textContent = msg;
+      box.classList.remove('hidden');
+    }
+  }
+
+  function stopOtpTimers() {
+    if (AppState.otpTimerInterval) {
+      clearInterval(AppState.otpTimerInterval);
+      AppState.otpTimerInterval = null;
+    }
+  }
+
+  function stopEvaluatorSessionTimer() {
+    if (AppState.evalSessionInterval) {
+      clearInterval(AppState.evalSessionInterval);
+      AppState.evalSessionInterval = null;
+    }
+  }
+
+  function startOtpCountdowns() {
+    stopOtpTimers();
+    const tick = () => {
+      const now = Date.now();
+      const expEl = document.getElementById('otpExpireCountdown');
+      const resendBtn = document.getElementById('btnResendOtp');
+
+      if (expEl && AppState.otpExpiresAt) {
+        const rem = Math.max(0, Math.ceil((AppState.otpExpiresAt - now) / 1000));
+        const m = Math.floor(rem / 60);
+        const s = rem % 60;
+        expEl.textContent = rem > 0 ? `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : 'หมดอายุแล้ว';
+      }
+
+      if (resendBtn) {
+        const cd = Math.max(0, Math.ceil((AppState.otpCooldownUntil - now) / 1000));
+        if (cd > 0) {
+          resendBtn.disabled = true;
+          resendBtn.textContent = `ขอรหัส OTP ใหม่ได้ในอีก ${cd} วินาที`;
+        } else {
+          resendBtn.disabled = false;
+          resendBtn.textContent = 'ขอรหัส OTP ใหม่';
+        }
+      }
+    };
+    tick();
+    AppState.otpTimerInterval = setInterval(tick, 1000);
+  }
+
+  function showEvaluatorOtpGate() {
+    stopEvaluatorSessionTimer();
+    const gate = document.getElementById('evaluatorOtpGate');
+    const area = document.getElementById('evaluatorAuthorizedArea');
+    if (gate) gate.classList.remove('hidden');
+    if (area) area.classList.add('hidden');
+  }
+
+  function resetOtpGateToEmailStep() {
+    stopOtpTimers();
+    showOtpGateError('');
+    const reqForm = document.getElementById('otpRequestForm');
+    const verForm = document.getElementById('otpVerifyForm');
+    const codeInput = document.getElementById('otpCodeInput');
+    if (reqForm) reqForm.classList.remove('hidden');
+    if (verForm) verForm.classList.add('hidden');
+    if (codeInput) codeInput.value = '';
+    const emailInput = document.getElementById('otpEmailInput');
+    if (emailInput) emailInput.focus();
+  }
+
+  function applyAllowedRolesToDropdown(allowedRoles) {
+    const sel = document.getElementById('evaluatorTypeSelect');
+    if (!sel) return;
+    const allowed = Array.isArray(allowedRoles) && allowedRoles.length > 0 ? allowedRoles : ALL_EVALUATOR_TYPES;
+    const prevVal = sel.value;
+
+    sel.innerHTML = (allowed.length > 1 ? '<option value="">-- กรุณาเลือกประเภทของผู้ประเมิน --</option>' : '') +
+      allowed.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join('');
+
+    if (allowed.length === 1) {
+      sel.value = allowed[0];
+    } else if (allowed.includes(prevVal)) {
+      sel.value = prevVal;
+    } else {
+      sel.value = '';
+    }
+    onEvaluatorTypeChange();
+  }
+
+  function checkEvaluatorSessionTick() {
+    if (!AppState.evalToken) {
+      stopEvaluatorSessionTimer();
+      return;
+    }
+    const exp = Number(AppState.evalExpiresAt) || 0;
+    if (!exp) return;
+
+    const remMs = exp - Date.now();
+    if (remMs <= 0) {
+      handleEvaluatorLogout(true, 'เซสชันการยืนยันตัวตนผู้ประเมินหมดอายุแล้ว กรุณายืนยันตัวตนด้วย Email OTP ใหม่อีกครั้ง');
+      return;
+    }
+    const totalSec = Math.ceil(remMs / 1000);
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    const el = document.getElementById('evalSessionCountdown');
+    if (el) el.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function enterEvaluatorAuthorizedArea(user, expiresAtMs) {
+    stopOtpTimers();
+    showOtpGateError('');
+    AppState.evalUser = user || AppState.evalUser;
+    AppState.evalExpiresAt = Number(expiresAtMs) || (Date.now() + EVAL_SESSION_MAX_MS);
+    sessionStorage.setItem('ARU_SPC_EVAL_USER', JSON.stringify(AppState.evalUser || null));
+    sessionStorage.setItem('ARU_SPC_EVAL_EXPIRES_AT', String(AppState.evalExpiresAt));
+
+    const nameEl = document.getElementById('verifiedEvalName');
+    const emailEl = document.getElementById('verifiedEvalEmail');
+    const roleEl = document.getElementById('verifiedEvalRoleBadge');
+    if (nameEl) nameEl.textContent = (AppState.evalUser && AppState.evalUser.name) || '-';
+    if (emailEl) emailEl.textContent = (AppState.evalUser && AppState.evalUser.email) || '-';
+    if (roleEl) roleEl.textContent = (AppState.evalUser && AppState.evalUser.role) || 'ผู้มีสิทธิ์ประเมิน';
+
+    applyAllowedRolesToDropdown(AppState.evalUser && AppState.evalUser.allowed_roles);
+
+    const gate = document.getElementById('evaluatorOtpGate');
+    const area = document.getElementById('evaluatorAuthorizedArea');
+    if (gate) gate.classList.add('hidden');
+    if (area) area.classList.remove('hidden');
+
+    stopEvaluatorSessionTimer();
+    checkEvaluatorSessionTick();
+    AppState.evalSessionInterval = setInterval(checkEvaluatorSessionTick, 1000);
+  }
+
+  async function initEvaluatorOtpView() {
+    if (!AppState.evalToken || (AppState.evalExpiresAt && Date.now() >= AppState.evalExpiresAt)) {
+      AppState.evalToken = '';
+      AppState.evalExpiresAt = 0;
+      AppState.evalUser = null;
+      sessionStorage.removeItem('ARU_SPC_EVAL_TOKEN');
+      sessionStorage.removeItem('ARU_SPC_EVAL_EXPIRES_AT');
+      sessionStorage.removeItem('ARU_SPC_EVAL_USER');
+      showEvaluatorOtpGate();
+      return;
+    }
+
+    // แสดงพื้นที่ใช้งานทันทีแล้วตรวจสอบซ้ำกับเซิร์ฟเวอร์เบื้องหลัง
+    enterEvaluatorAuthorizedArea(AppState.evalUser, AppState.evalExpiresAt);
+    try {
+      const res = await runServer('validateEvaluatorSession', AppState.evalToken);
+      if (!res || !res.success) {
+        handleEvaluatorLogout(true, (res && res.message) || 'กรุณายืนยันตัวตนด้วย Email OTP ใหม่อีกครั้ง');
+      } else {
+        enterEvaluatorAuthorizedArea(res.user, res.expiresAt);
+      }
+    } catch (err) {
+      // คงไว้หากเครือข่ายสะดุดชั่วคราว
+    }
+  }
+
+  async function handleRequestEvaluatorOtp(event) {
+    event.preventDefault();
+    const emailEl = document.getElementById('otpEmailInput');
+    const email = String(emailEl ? emailEl.value : '').trim().toLowerCase();
+    if (!email) return;
+
+    showOtpGateError('');
+    setLoading(true, 'กำลังตรวจสอบสิทธิ์และส่งรหัส OTP ไปยังอีเมล...');
+    try {
+      const res = await runServer('requestEvaluatorOtp', email);
+      setLoading(false);
+
+      if (!res || !res.success) {
+        showOtpGateError((res && res.message) || 'ไม่สามารถส่งรหัส OTP ได้');
+        if (res && res.cooldownSec) {
+          AppState.otpCooldownUntil = Date.now() + (res.cooldownSec * 1000);
+        }
+        return;
+      }
+
+      AppState.otpPendingEmail = res.email || email;
+      AppState.otpExpiresAt = res.expiresAt || (Date.now() + 300000);
+      AppState.otpCooldownUntil = Date.now() + ((res.cooldownSec || 60) * 1000);
+
+      document.getElementById('otpSentMaskedEmail').textContent = res.maskedEmail || email;
+      document.getElementById('otpRefCodeDisplay').textContent = res.refCode || '-';
+      document.getElementById('otpRequestForm').classList.add('hidden');
+      document.getElementById('otpVerifyForm').classList.remove('hidden');
+      const codeInput = document.getElementById('otpCodeInput');
+      if (codeInput) {
+        codeInput.value = '';
+        codeInput.focus();
+      }
+      startOtpCountdowns();
+    } catch (err) {
+      setLoading(false);
+      showOtpGateError('เกิดข้อผิดพลาดในการเชื่อมต่อ: ' + err.message);
+    }
+  }
+
+  async function handleResendEvaluatorOtp() {
+    if (!AppState.otpPendingEmail) {
+      resetOtpGateToEmailStep();
+      return;
+    }
+    const emailEl = document.getElementById('otpEmailInput');
+    if (emailEl) emailEl.value = AppState.otpPendingEmail;
+    await handleRequestEvaluatorOtp({ preventDefault: () => {} });
+  }
+
+  async function handleVerifyEvaluatorOtp(event) {
+    event.preventDefault();
+    const codeEl = document.getElementById('otpCodeInput');
+    const code = String(codeEl ? codeEl.value : '').replace(/\D/g, '').trim();
+    if (code.length !== 6) {
+      showOtpGateError('กรุณากรอกรหัส OTP ตัวเลขให้ครบ 6 หลัก');
+      return;
+    }
+
+    showOtpGateError('');
+    setLoading(true, 'กำลังตรวจสอบรหัส OTP...');
+    try {
+      const res = await runServer('verifyEvaluatorOtp', AppState.otpPendingEmail, code);
+      setLoading(false);
+
+      if (!res || !res.success) {
+        showOtpGateError((res && res.message) || 'รหัส OTP ไม่ถูกต้อง');
+        if (codeEl) codeEl.select();
+        return;
+      }
+
+      AppState.evalToken = res.token;
+      sessionStorage.setItem('ARU_SPC_EVAL_TOKEN', res.token);
+      enterEvaluatorAuthorizedArea(res.user, res.expiresAt);
+      resetOtpGateToEmailStep();
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: res.message || 'ยืนยันตัวตนสำเร็จ',
+        showConfirmButton: false,
+        timer: 3500
+      });
+    } catch (err) {
+      setLoading(false);
+      showOtpGateError('เกิดข้อผิดพลาดในการตรวจสอบรหัส OTP: ' + err.message);
+    }
+  }
+
+  async function handleEvaluatorLogout(isExpired, customMsg) {
+    const token = AppState.evalToken;
+    stopEvaluatorSessionTimer();
+    AppState.evalToken = '';
+    AppState.evalExpiresAt = 0;
+    AppState.evalUser = null;
+    AppState.selectedStudent = null;
+    AppState.matchedStudentRecords = [];
+    sessionStorage.removeItem('ARU_SPC_EVAL_TOKEN');
+    sessionStorage.removeItem('ARU_SPC_EVAL_EXPIRES_AT');
+    sessionStorage.removeItem('ARU_SPC_EVAL_USER');
+
+    const wf = document.getElementById('evaluationWorkflow');
+    const rc = document.getElementById('evaluationReceipt');
+    const errBox = document.getElementById('searchErrorBox');
+    if (wf) wf.classList.add('hidden');
+    if (rc) rc.classList.add('hidden');
+    if (errBox) errBox.classList.add('hidden');
+
+    showEvaluatorOtpGate();
+    resetOtpGateToEmailStep();
+
+    if (token) {
+      try { await runServer('logoutEvaluator', token); } catch (e) {}
+    }
+
+    if (isExpired) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'กรุณายืนยันตัวตนใหม่อีกครั้ง',
+        text: customMsg || 'เซสชันการยืนยันตัวตนหมดอายุ กรุณายืนยันด้วย Email OTP ใหม่'
+      });
+    }
+  }
+
+  // =========================================================================
+  // 12. ระบบจัดการผู้มีสิทธิ์ประเมิน (Admin Users Tab)
+  // =========================================================================
+  function renderUsersManageTable(list) {
+    const tbody = document.getElementById('usersManageTableBody');
+    const badge = document.getElementById('usersListCountBadge');
+    if (badge) badge.textContent = `${(list || []).length} คน`;
+    if (!tbody) return;
+
+    if (!list || list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="text-center py-8 text-stone-500">ยังไม่มีรายชื่อผู้มีสิทธิ์ประเมินในตาราง Users</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = list.map(u => {
+      const statusBtn = u.is_active
+        ? `<button type="button" onclick="handleToggleUserActive('${escapeHtml(u.email)}', false)" class="px-2.5 py-1 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-semibold cursor-pointer">เปิดใช้งาน (TRUE)</button>`
+        : `<button type="button" onclick="handleToggleUserActive('${escapeHtml(u.email)}', true)" class="px-2.5 py-1 rounded-full bg-stone-200 hover:bg-stone-300 text-stone-700 text-xs font-semibold cursor-pointer">ระงับสิทธิ์ (FALSE)</button>`;
+
+      return `
+        <tr>
+          <td class="font-mono text-xs text-red-900 font-semibold">${escapeHtml(u.email)}</td>
+          <td class="font-semibold text-stone-900">${escapeHtml(u.name || '-')}</td>
+          <td class="text-xs text-stone-700">${escapeHtml(u.role || 'ทั้งหมด')}</td>
+          <td class="text-center">${statusBtn}</td>
+          <td class="text-center">
+            <div class="inline-flex gap-1.5">
+              <button type="button" onclick="editAdminUserRow('${escapeHtml(u.email)}')" class="px-2 py-1 rounded bg-amber-100 hover:bg-amber-200 text-red-950 text-xs font-semibold cursor-pointer">แก้ไข</button>
+              <button type="button" onclick="confirmDeleteUser('${escapeHtml(u.email)}')" class="px-2 py-1 rounded bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold cursor-pointer">ลบ</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function editAdminUserRow(email) {
+    const users = (AppState.adminData && AppState.adminData.users) || [];
+    const u = users.find(item => item.email === email);
+    if (!u) return;
+    document.getElementById('userEmailInput').value = u.email;
+    document.getElementById('userNameInput').value = u.name || '';
+    const roleSel = document.getElementById('userRoleInput');
+    if (roleSel) {
+      const matched = Array.from(roleSel.options).some(o => o.value === u.role);
+      roleSel.value = matched ? u.role : 'ทั้งหมด';
+    }
+    document.getElementById('userIsActiveInput').checked = Boolean(u.is_active);
+    document.getElementById('userNameInput').focus();
+  }
+
+  function resetAdminUserForm() {
+    const form = document.getElementById('adminUserForm');
+    if (form) form.reset();
+    const chk = document.getElementById('userIsActiveInput');
+    if (chk) chk.checked = true;
+  }
+
+  async function handleSaveUserRecord(event) {
+    event.preventDefault();
+    const payload = {
+      email: document.getElementById('userEmailInput').value.trim().toLowerCase(),
+      name: document.getElementById('userNameInput').value.trim(),
+      role: document.getElementById('userRoleInput').value,
+      is_active: document.getElementById('userIsActiveInput').checked
+    };
+
+    setLoading(true, 'กำลังบันทึกข้อมูลผู้มีสิทธิ์ประเมิน...');
+    try {
+      const res = await runServer('saveUserRecord', AppState.adminToken, payload);
+      setLoading(false);
+      if (res && res.success) {
+        if (AppState.adminData) AppState.adminData.users = res.users || [];
+        renderUsersManageTable(res.users || []);
+        resetAdminUserForm();
+        Swal.fire({ icon: 'success', title: 'บันทึกสำเร็จ', text: res.message, timer: 2000, showConfirmButton: false });
+      } else if (res && res.unauthorized) {
+        forceAdminSessionExpiredLogout(res.message);
+      } else {
+        Swal.fire({ icon: 'error', title: 'บันทึกไม่สำเร็จ', text: (res && res.message) || 'เกิดข้อผิดพลาด' });
+      }
+    } catch (err) {
+      setLoading(false);
+      Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: err.message });
+    }
+  }
+
+  async function handleToggleUserActive(email, nextActive) {
+    setLoading(true, 'กำลังอัปเดตสถานะสิทธิ์ผู้ประเมิน...');
+    try {
+      const res = await runServer('toggleUserActiveStatus', AppState.adminToken, email, nextActive);
+      setLoading(false);
+      if (res && res.success) {
+        if (AppState.adminData) AppState.adminData.users = res.users || [];
+        renderUsersManageTable(res.users || []);
+      } else if (res && res.unauthorized) {
+        forceAdminSessionExpiredLogout(res.message);
+      } else {
+        Swal.fire({ icon: 'error', title: 'ไม่สำเร็จ', text: (res && res.message) || 'เกิดข้อผิดพลาด' });
+      }
+    } catch (err) {
+      setLoading(false);
+      Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: err.message });
+    }
+  }
+
+  async function confirmDeleteUser(email) {
+    const ok = await Swal.fire({
+      icon: 'warning',
+      title: 'ยืนยันลบผู้มีสิทธิ์ประเมิน?',
+      text: `ต้องการลบอีเมล "${email}" ออกจากตาราง Users ใช่หรือไม่?`,
+      showCancelButton: true,
+      confirmButtonText: 'ลบผู้ใช้งาน',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#dc2626'
+    });
+    if (!ok.isConfirmed) return;
+
+    setLoading(true, 'กำลังลบข้อมูลผู้ใช้งาน...');
+    try {
+      const res = await runServer('deleteUserRecord', AppState.adminToken, email);
+      setLoading(false);
+      if (res && res.success) {
+        if (AppState.adminData) AppState.adminData.users = res.users || [];
+        renderUsersManageTable(res.users || []);
+      } else if (res && res.unauthorized) {
+        forceAdminSessionExpiredLogout(res.message);
+      } else {
+        Swal.fire({ icon: 'error', title: 'ลบไม่สำเร็จ', text: (res && res.message) || 'เกิดข้อผิดพลาด' });
+      }
+    } catch (err) {
+      setLoading(false);
+      Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: err.message });
+    }
+  }
+
+  function downloadUsersTemplate() {
+    const sample = [
+      { email: 'supervisor1@aru.ac.th', name: 'อาจารย์ ดร.สมชาย ใจดี', role: 'อาจารย์นิเทศก์วิชาชีพครู', is_active: true },
+      { email: 'major1@aru.ac.th', name: 'ผศ.สมหญิง รักเรียน', role: 'อาจารย์นิเทศก์วิชาเอก', is_active: true },
+      { email: 'mentor1@school.ac.th', name: 'นางสมศรี สอนดี', role: 'ครูพี่เลี้ยง', is_active: true }
+    ];
+    const ws = XLSX.utils.json_to_sheet(sample);
+    ws['!cols'] = [{ wch: 28 }, { wch: 28 }, { wch: 26 }, { wch: 12 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Users');
+    XLSX.writeFile(wb, 'แม่แบบรายชื่อผู้มีสิทธิ์ประเมิน_Users_ARU-SPC.xlsx');
+  }
+
+  function handleUsersFileSelected(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function (e) {
+      try {
+        const data = new Uint8Array(e.target.result);
+        const wb = XLSX.read(data, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: '', raw: false });
+
+        const pick = (row, keys) => {
+          const rKeys = Object.keys(row);
+          for (const k of keys) {
+            const found = rKeys.find(rk => rk.trim().toLowerCase() === k.toLowerCase());
+            if (found && String(row[found]).trim() !== '') return String(row[found]).trim();
+          }
+          return '';
+        };
+
+        const parsed = [];
+        rows.forEach(r => {
+          const email = pick(r, ['email', 'อีเมล', 'e-mail']).toLowerCase();
+          if (!email || !email.includes('@')) return;
+          parsed.push({
+            email: email,
+            name: pick(r, ['name', 'ชื่อ-นามสกุล', 'ชื่อ', 'ชื่อผู้ประเมิน']) || email,
+            role: pick(r, ['role', 'บทบาท', 'ประเภทผู้ประเมิน', 'สิทธิ์']) || 'ทั้งหมด',
+            is_active: pick(r, ['is_active', 'active', 'สถานะ'])
+          });
+        });
+
+        if (parsed.length === 0) {
+          Swal.fire({ icon: 'warning', title: 'ไม่พบอีเมลที่ถูกต้องในไฟล์', text: 'กรุณาตรวจสอบว่ามีหัวตาราง email, name, role, is_active' });
+          return;
+        }
+
+        AppState.pendingUploadUsers = parsed;
+        document.getElementById('usersUploadCount').textContent = parsed.length;
+        document.getElementById('usersUploadPreviewBox').classList.remove('hidden');
+      } catch (err) {
+        Swal.fire({ icon: 'error', title: 'ไม่สามารถอ่านไฟล์ได้', text: err.message });
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function clearUsersUploadPreview() {
+    AppState.pendingUploadUsers = [];
+    const box = document.getElementById('usersUploadPreviewBox');
+    const inp = document.getElementById('usersFileInput');
+    if (box) box.classList.add('hidden');
+    if (inp) inp.value = '';
+  }
+
+  async function confirmUploadUsers() {
+    if (!AppState.pendingUploadUsers || AppState.pendingUploadUsers.length === 0) return;
+    const mode = document.getElementById('uploadUsersMode').value;
+
+    setLoading(true, `กำลังนำเข้าผู้มีสิทธิ์ประเมิน ${AppState.pendingUploadUsers.length} รายชื่อ...`);
+    try {
+      const res = await runServer('uploadUsersBatch', AppState.adminToken, AppState.pendingUploadUsers, mode);
+      setLoading(false);
+      if (res && res.success) {
+        clearUsersUploadPreview();
+        if (AppState.adminData) AppState.adminData.users = res.users || [];
+        renderUsersManageTable(res.users || []);
+        Swal.fire({
+          icon: 'success',
+          title: 'นำเข้าข้อมูล Users สำเร็จ',
+          html: `นำเข้า <strong>${res.stats.processed}</strong> รายชื่อ (เพิ่มใหม่ ${res.stats.inserted} / อัปเดต ${res.stats.updated})<br>รวมทั้งหมดในระบบ: <strong>${res.stats.totalInDatabase}</strong> คน`
+        });
+      } else if (res && res.unauthorized) {
+        forceAdminSessionExpiredLogout(res.message);
+      } else {
+        Swal.fire({ icon: 'error', title: 'นำเข้าไม่สำเร็จ', text: (res && res.message) || 'เกิดข้อผิดพลาด' });
       }
     } catch (err) {
       setLoading(false);

@@ -460,6 +460,7 @@ function getAdminDashboardData(token, filters) {
       evaluations: safeEvaluations,
       reportRows: reportRows,
       studentSummaries: studentSummaries,
+      users: readAllUsers_(),
       spreadsheetInfo: {
         id: ss.getId(),
         name: ss.getName(),
@@ -781,5 +782,235 @@ function migrateEncryptAllNationalIds(token) {
     };
   } catch (err) {
     return { success: false, message: 'เกิดข้อผิดพลาดในการเข้ารหัสข้อมูล: ' + err.message };
+  }
+}
+
+/**
+ * เพิ่มหรือแก้ไขรายชื่อผู้มีสิทธิ์ประเมินในชีต Users (email, name, role, is_active)
+ */
+function saveUserRecord(token, userObj) {
+  var lock = LockService.getScriptLock();
+  try {
+    if (!validateAdminToken_(token)) {
+      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ (เกิน 30 นาที) กรุณาเข้าสู่ระบบใหม่' };
+    }
+    lock.waitLock(15000);
+
+    if (!userObj || typeof userObj !== 'object') {
+      return { success: false, message: 'ข้อมูลผู้ใช้งานไม่ถูกต้อง' };
+    }
+
+    var email = normalizeEmail(userObj.email);
+    if (!isValidEmailFormat(email)) {
+      return { success: false, message: 'กรุณากรอกรูปแบบอีเมลให้ถูกต้อง' };
+    }
+    var name = String(userObj.name || '').trim();
+    if (!name) {
+      return { success: false, message: 'กรุณากรอกชื่อ-นามสกุลผู้มีสิทธิ์ประเมิน' };
+    }
+    var role = String(userObj.role || '').trim() || 'ทั้งหมด';
+    var isActive = parseIsActive(userObj.is_active === undefined ? true : userObj.is_active);
+
+    var ss = ensureSheetsExist();
+    var sheet = ss.getSheetByName(SHEET_NAMES.USERS);
+    var lastRow = sheet.getLastRow();
+    var updated = false;
+
+    if (lastRow >= 2) {
+      var emails = sheet.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
+      for (var i = 0; i < emails.length; i++) {
+        if (normalizeEmail(emails[i][0]) === email) {
+          sheet.getRange(i + 2, 1, 1, 3).setNumberFormat('@');
+          sheet.getRange(i + 2, 1, 1, 4).setValues([[email, name, role, isActive]]);
+          updated = true;
+          break;
+        }
+      }
+    }
+
+    if (!updated) {
+      var nextRow = sheet.getLastRow() + 1;
+      sheet.getRange(nextRow, 1, 1, 3).setNumberFormat('@');
+      sheet.getRange(nextRow, 1, 1, 4).setValues([[email, name, role, isActive]]);
+    }
+
+    return {
+      success: true,
+      message: updated ? 'อัปเดตข้อมูลผู้มีสิทธิ์ประเมินเรียบร้อยแล้ว' : 'เพิ่มผู้มีสิทธิ์ประเมินเรียบร้อยแล้ว',
+      users: readAllUsers_()
+    };
+  } catch (err) {
+    return { success: false, message: 'เกิดข้อผิดพลาดในการบันทึกข้อมูลผู้ใช้: ' + err.message };
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
+  }
+}
+
+/**
+ * อัพโหลดรายชื่อผู้มีสิทธิ์ประเมินแบบยกไฟล์ (Excel / CSV) ลงชีต Users
+ */
+function uploadUsersBatch(token, records, mode) {
+  var lock = LockService.getScriptLock();
+  try {
+    if (!validateAdminToken_(token)) {
+      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ (เกิน 30 นาที) กรุณาเข้าสู่ระบบใหม่' };
+    }
+    lock.waitLock(20000);
+
+    if (!Array.isArray(records) || records.length === 0) {
+      return { success: false, message: 'ไม่พบข้อมูลผู้ใช้งานในไฟล์ที่อัพโหลด' };
+    }
+
+    var ss = ensureSheetsExist();
+    var sheet = ss.getSheetByName(SHEET_NAMES.USERS);
+    var existing = mode === 'replace_all' ? [] : readAllUsers_();
+
+    var mapByEmail = {};
+    existing.forEach(function (u) {
+      mapByEmail[u.email] = {
+        email: u.email,
+        name: u.name,
+        role: u.role || 'ทั้งหมด',
+        is_active: Boolean(u.is_active)
+      };
+    });
+
+    var inserted = 0;
+    var updated = 0;
+    var skipped = 0;
+
+    for (var i = 0; i < records.length; i++) {
+      var r = records[i] || {};
+      var email = normalizeEmail(r.email);
+      if (!isValidEmailFormat(email)) {
+        skipped++;
+        continue;
+      }
+      var name = String(r.name || '').trim() || email;
+      var role = String(r.role || '').trim() || 'ทั้งหมด';
+      var active = r.is_active === '' || r.is_active === undefined || r.is_active === null
+        ? true
+        : parseIsActive(r.is_active);
+
+      if (mapByEmail[email]) {
+        updated++;
+      } else {
+        inserted++;
+      }
+      mapByEmail[email] = {
+        email: email,
+        name: name,
+        role: role,
+        is_active: active
+      };
+    }
+
+    if (inserted + updated === 0) {
+      return { success: false, message: 'ไม่พบอีเมลที่ถูกต้องในไฟล์ที่อัพโหลด กรุณาตรวจสอบคอลัมน์ email' };
+    }
+
+    var finalList = Object.keys(mapByEmail).sort().map(function (k) {
+      var u = mapByEmail[k];
+      return [u.email, u.name, u.role, u.is_active];
+    });
+
+    var lastRow = sheet.getLastRow();
+    if (lastRow >= 2) {
+      sheet.getRange(2, 1, lastRow - 1, USER_HEADERS.length).clearContent();
+    }
+    if (finalList.length > 0) {
+      sheet.getRange(2, 1, finalList.length, 3).setNumberFormat('@');
+      sheet.getRange(2, 1, finalList.length, USER_HEADERS.length).setValues(finalList);
+    }
+
+    return {
+      success: true,
+      message: 'อัพโหลดรายชื่อผู้มีสิทธิ์ประเมินสำเร็จ',
+      stats: {
+        processed: inserted + updated,
+        inserted: inserted,
+        updated: updated,
+        skipped: skipped,
+        totalInDatabase: finalList.length
+      },
+      users: readAllUsers_()
+    };
+  } catch (err) {
+    return { success: false, message: 'เกิดข้อผิดพลาดในการอัพโหลดผู้ใช้งาน: ' + err.message };
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
+  }
+}
+
+/**
+ * เปิด/ปิดสถานะการใช้งาน (is_active) ของผู้ประเมิน
+ */
+function toggleUserActiveStatus(token, emailInput, nextActive) {
+  var lock = LockService.getScriptLock();
+  try {
+    if (!validateAdminToken_(token)) {
+      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ (เกิน 30 นาที) กรุณาเข้าสู่ระบบใหม่' };
+    }
+    lock.waitLock(15000);
+
+    var email = normalizeEmail(emailInput);
+    var ss = ensureSheetsExist();
+    var sheet = ss.getSheetByName(SHEET_NAMES.USERS);
+    var lastRow = sheet.getLastRow();
+    if (lastRow < 2) return { success: false, message: 'ไม่พบข้อมูลผู้ใช้งาน' };
+
+    var emails = sheet.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
+    for (var i = 0; i < emails.length; i++) {
+      if (normalizeEmail(emails[i][0]) === email) {
+        var flag = parseIsActive(nextActive);
+        sheet.getRange(i + 2, 4).setValue(flag);
+        return {
+          success: true,
+          message: flag ? 'เปิดใช้งานสิทธิ์ผู้ประเมินเรียบร้อยแล้ว' : 'ปิดใช้งานสิทธิ์ผู้ประเมินเรียบร้อยแล้ว',
+          users: readAllUsers_()
+        };
+      }
+    }
+    return { success: false, message: 'ไม่พบอีเมลที่ต้องการแก้ไข' };
+  } catch (err) {
+    return { success: false, message: 'เกิดข้อผิดพลาด: ' + err.message };
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
+  }
+}
+
+/**
+ * ลบผู้มีสิทธิ์ประเมินออกจากชีต Users
+ */
+function deleteUserRecord(token, emailInput) {
+  var lock = LockService.getScriptLock();
+  try {
+    if (!validateAdminToken_(token)) {
+      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ (เกิน 30 นาที) กรุณาเข้าสู่ระบบใหม่' };
+    }
+    lock.waitLock(15000);
+
+    var email = normalizeEmail(emailInput);
+    var ss = ensureSheetsExist();
+    var sheet = ss.getSheetByName(SHEET_NAMES.USERS);
+    var lastRow = sheet.getLastRow();
+    if (lastRow < 2) return { success: false, message: 'ไม่พบข้อมูลผู้ใช้งาน' };
+
+    var emails = sheet.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
+    for (var i = emails.length - 1; i >= 0; i--) {
+      if (normalizeEmail(emails[i][0]) === email) {
+        sheet.deleteRow(i + 2);
+        return {
+          success: true,
+          message: 'ลบผู้มีสิทธิ์ประเมินเรียบร้อยแล้ว',
+          users: readAllUsers_()
+        };
+      }
+    }
+    return { success: false, message: 'ไม่พบอีเมลที่ต้องการลบ' };
+  } catch (err) {
+    return { success: false, message: 'เกิดข้อผิดพลาด: ' + err.message };
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
   }
 }

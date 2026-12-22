@@ -225,6 +225,9 @@
         <button type="button" id="tabBtnUpload" onclick="switchAdminTab('upload')" class="tab-btn">
           อัพโหลดและจัดการข้อมูลนักศึกษา
         </button>
+        <button type="button" id="tabBtnUsers" onclick="switchAdminTab('users')" class="tab-btn">
+          ผู้มีสิทธิ์ประเมิน (Users)
+        </button>
         <button type="button" id="tabBtnSettings" onclick="switchAdminTab('settings')" class="tab-btn">
           ตั้งค่าระบบ
         </button>
@@ -524,7 +527,110 @@
         </div>
       </div>
 
-      <!-- แท็บ 5: ตั้งค่าระบบ -->
+      <!-- แท็บ 5: จัดการผู้มีสิทธิ์ประเมิน (Users / Email OTP) -->
+      <div id="adminTabUsers" class="hidden p-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- ซ้าย: เพิ่ม/แก้ไขรายคน + อัพโหลดไฟล์ Users -->
+          <div class="lg:col-span-5 space-y-5">
+            <!-- ฟอร์มเพิ่ม/แก้ไขผู้มีสิทธิ์ประเมิน -->
+            <div class="p-5 rounded-2xl bg-amber-50/60 border border-amber-200">
+              <h3 class="font-heading font-bold text-stone-900 text-base mb-1">เพิ่ม / แก้ไขผู้มีสิทธิ์ประเมิน (Email OTP)</h3>
+              <p class="text-xs text-stone-600 mb-4">ผู้ที่มีอีเมลในตาราง Users และเปิดสถานะใช้งาน (is_active = TRUE) เท่านั้นที่สามารถขอรหัส OTP เข้าประเมินได้</p>
+              <form id="adminUserForm" onsubmit="handleSaveUserRecord(event)" class="space-y-3">
+                <div>
+                  <label class="aru-label text-xs" for="userEmailInput">อีเมล (email) <span class="req-star">*</span></label>
+                  <input type="email" id="userEmailInput" class="aru-input text-sm" placeholder="somchai@aru.ac.th" required />
+                </div>
+                <div>
+                  <label class="aru-label text-xs" for="userNameInput">ชื่อ-นามสกุล (name) <span class="req-star">*</span></label>
+                  <input type="text" id="userNameInput" class="aru-input text-sm" placeholder="อาจารย์ ดร.สมชาย ใจดี" required />
+                </div>
+                <div>
+                  <label class="aru-label text-xs" for="userRoleInput">บทบาท / สิทธิ์ประเภทผู้ประเมิน (role)</label>
+                  <select id="userRoleInput" class="aru-select text-sm">
+                    <option value="ทั้งหมด">ทั้งหมด (ประเมินได้ทุกประเภท)</option>
+                    <option value="อาจารย์นิเทศก์วิชาชีพครู">อาจารย์นิเทศก์วิชาชีพครู</option>
+                    <option value="อาจารย์นิเทศก์วิชาเอก">อาจารย์นิเทศก์วิชาเอก</option>
+                    <option value="ครูพี่เลี้ยง">ครูพี่เลี้ยง</option>
+                  </select>
+                </div>
+                <label class="flex items-center gap-2.5 text-sm font-medium text-stone-800 cursor-pointer pt-1">
+                  <input type="checkbox" id="userIsActiveInput" class="w-4 h-4 accent-emerald-700" checked />
+                  <span>เปิดใช้งานสิทธิ์ (is_active = TRUE)</span>
+                </label>
+                <div class="flex gap-2 pt-1">
+                  <button type="submit" class="flex-1 py-2.5 rounded-xl aru-btn-crimson font-heading font-semibold text-sm shadow-xs cursor-pointer">
+                    บันทึกผู้มีสิทธิ์ประเมิน
+                  </button>
+                  <button type="button" onclick="resetAdminUserForm()" class="px-4 py-2.5 rounded-xl bg-white border border-stone-300 text-stone-700 text-sm font-semibold cursor-pointer">
+                    ล้างฟอร์ม
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <!-- อัพโหลดไฟล์ Users ยกไฟล์ -->
+            <div class="p-5 rounded-2xl bg-amber-50/40 border border-amber-200 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-heading font-bold text-stone-900 text-sm">นำเข้าไฟล์รายชื่อผู้มีสิทธิ์ประเมิน (Excel / CSV)</h3>
+                <button type="button" onclick="downloadUsersTemplate()" class="text-xs font-semibold text-red-800 hover:underline cursor-pointer">
+                  ดาวน์โหลดไฟล์ตัวอย่าง
+                </button>
+              </div>
+              <p class="text-xs text-stone-600">รองรับหัวตาราง: <code>email</code>, <code>name</code>, <code>role</code>, <code>is_active</code></p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <select id="uploadUsersMode" class="aru-select text-xs">
+                  <option value="upsert">เพิ่มใหม่ / อัปเดตตามอีเมล</option>
+                  <option value="replace_all">ล้างรายชื่อเดิมทั้งหมดแล้วแทนที่</option>
+                </select>
+                <label class="px-4 py-2.5 rounded-xl bg-yellow-400 hover:bg-yellow-500 text-red-950 font-heading font-bold text-xs text-center cursor-pointer shadow-xs">
+                  เลือกไฟล์ Excel / CSV
+                  <input type="file" id="usersFileInput" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleUsersFileSelected(event)" />
+                </label>
+              </div>
+              <div id="usersUploadPreviewBox" class="hidden p-3 rounded-xl bg-white border border-emerald-300 space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-bold text-emerald-900">พร้อมนำเข้า <span id="usersUploadCount">0</span> รายชื่อ</span>
+                  <button type="button" onclick="clearUsersUploadPreview()" class="text-red-700 hover:underline cursor-pointer">ยกเลิก</button>
+                </div>
+                <button type="button" onclick="confirmUploadUsers()" class="w-full py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-heading font-semibold text-xs cursor-pointer">
+                  ยืนยันนำเข้าตาราง Users
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- ขวา: ตารางรายชื่อผู้มีสิทธิ์ประเมินทั้งหมด -->
+          <div class="lg:col-span-7">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 class="font-heading font-bold text-stone-900 text-base">รายชื่อผู้มีสิทธิ์ประเมินทั้งหมด (Users)</h3>
+                <p class="text-xs text-stone-600">คลิกที่สถานะเพื่อเปิด/ปิดสิทธิ์การรับรหัส OTP ได้ทันที</p>
+              </div>
+              <span id="usersListCountBadge" class="px-3 py-1 rounded-full bg-amber-100 text-red-950 text-xs font-bold border border-amber-300">0 คน</span>
+            </div>
+
+            <div class="overflow-x-auto border border-amber-200 rounded-xl max-h-[600px] overflow-y-auto">
+              <table class="aru-table">
+                <thead>
+                  <tr>
+                    <th class="text-left">อีเมล (email)</th>
+                    <th class="text-left">ชื่อ-นามสกุล (name)</th>
+                    <th class="text-left">บทบาท (role)</th>
+                    <th>สถานะ (is_active)</th>
+                    <th>จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody id="usersManageTableBody">
+                  <tr><td colspan="5" class="text-center py-8 text-stone-500">ยังไม่มีรายชื่อผู้มีสิทธิ์ประเมินในระบบ</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- แท็บ 6: ตั้งค่าระบบ -->
       <div id="adminTabSettings" class="hidden p-5 space-y-6">
         <!-- การ์ดความปลอดภัยและการเข้ารหัสข้อมูล -->
         <div class="max-w-4xl p-5 rounded-2xl bg-emerald-50/70 border border-emerald-300">

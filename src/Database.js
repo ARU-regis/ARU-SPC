@@ -12,9 +12,17 @@ var EVALUATOR_TYPES = [
 
 var SHEET_NAMES = {
   STUDENTS: 'Students',
+  USERS: 'Users',
   CONFIG: 'Config',
   LEGACY_EVALUATIONS: 'Evaluations'
 };
+
+var USER_HEADERS = [
+  'email',
+  'name',
+  'role',
+  'is_active'
+];
 
 var STUDENT_HEADERS = [
   'ปีการศึกษา',
@@ -696,7 +704,21 @@ function ensureSheetsExist() {
     ensureEvaluationSheet_(ss, EVALUATOR_TYPES[t]);
   }
 
-  // 3. Config Sheet
+  // 3. Users Sheet (รายชื่อผู้มีสิทธิ์ประเมินสำหรับยืนยันตัวตน Email OTP: email, name, role, is_active)
+  var usersSheet = ss.getSheetByName(SHEET_NAMES.USERS);
+  if (!usersSheet) {
+    usersSheet = ss.insertSheet(SHEET_NAMES.USERS);
+    usersSheet.getRange(1, 1, 1, USER_HEADERS.length).setValues([USER_HEADERS]);
+    styleHeaderRow_(usersSheet, USER_HEADERS.length);
+    usersSheet.setFrozenRows(1);
+    usersSheet.getRange('A:C').setNumberFormat('@');
+    usersSheet.setColumnWidth(1, 260);
+    usersSheet.setColumnWidth(2, 240);
+    usersSheet.setColumnWidth(3, 220);
+    usersSheet.setColumnWidth(4, 110);
+  }
+
+  // 4. Config Sheet
   var configSheet = ss.getSheetByName(SHEET_NAMES.CONFIG);
   if (!configSheet) {
     configSheet = ss.insertSheet(SHEET_NAMES.CONFIG);
@@ -714,7 +736,7 @@ function ensureSheetsExist() {
 
   // ลบชีตเริ่มต้น "แผ่น1" หรือ "Sheet1" หากว่างเปล่าและมีชีตอื่นแล้ว
   var defaultSheet = ss.getSheetByName('Sheet1') || ss.getSheetByName('แผ่น1');
-  if (defaultSheet && ss.getSheets().length > 5 && defaultSheet.getLastRow() === 0) {
+  if (defaultSheet && ss.getSheets().length > 6 && defaultSheet.getLastRow() === 0) {
     try {
       ss.deleteSheet(defaultSheet);
     } catch (e) {
@@ -759,6 +781,92 @@ function hashPassword_(plainText) {
     var v = (byte < 0) ? byte + 256 : byte;
     return ('0' + v.toString(16)).slice(-2);
   }).join('');
+}
+
+/**
+ * ปรับรูปแบบอีเมลเป็นตัวพิมพ์เล็กและตัดช่องว่าง
+ */
+function normalizeEmail(val) {
+  return String(val === null || val === undefined ? '' : val).trim().toLowerCase();
+}
+
+/**
+ * แปลงค่าคอลัมน์ is_active เป็น boolean (รองรับ TRUE, 1, yes, active, ใช้งาน)
+ */
+function parseIsActive(val) {
+  if (val === true || val === 1) return true;
+  if (val === false || val === 0 || val === null || val === undefined) return false;
+  var s = String(val).trim().toLowerCase();
+  return s === 'true' || s === '1' || s === 'yes' || s === 'y' || s === 'active' || s === 'ใช้งาน' || s === 'เปิดใช้งาน';
+}
+
+/**
+ * แปลงคอลัมน์ role เป็นรายการประเภทผู้ประเมินที่อนุญาต
+ * หากเว้นว่างหรือระบุ "ทั้งหมด" / "all" จะอนุญาตทั้ง 3 ประเภท
+ */
+function parseAllowedRoles(roleVal) {
+  var raw = String(roleVal === null || roleVal === undefined ? '' : roleVal).trim();
+  if (!raw) return EVALUATOR_TYPES.slice();
+  var lower = raw.toLowerCase();
+  if (lower === 'all' || lower === 'ทั้งหมด' || lower === 'ทุกประเภท' || lower === 'evaluator' || lower === 'admin' || lower === 'ผู้ประเมิน') {
+    return EVALUATOR_TYPES.slice();
+  }
+
+  var parts = raw.split(/[,;|/]+/).map(function (p) { return p.trim(); }).filter(Boolean);
+  var allowed = [];
+  for (var i = 0; i < parts.length; i++) {
+    var matched = resolveEvaluatorSheetName(parts[i]);
+    if (matched && allowed.indexOf(matched) === -1) {
+      allowed.push(matched);
+    }
+  }
+  return allowed.length > 0 ? allowed : EVALUATOR_TYPES.slice();
+}
+
+/**
+ * อ่านข้อมูลผู้มีสิทธิ์ประเมินทั้งหมดจากชีต Users (email, name, role, is_active)
+ */
+function readAllUsers_() {
+  var ss = ensureSheetsExist();
+  var sheet = ss.getSheetByName(SHEET_NAMES.USERS);
+  if (!sheet) return [];
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+
+  var values = sheet.getRange(2, 1, lastRow - 1, USER_HEADERS.length).getDisplayValues();
+  var list = [];
+  for (var i = 0; i < values.length; i++) {
+    var row = values[i];
+    var email = normalizeEmail(row[0]);
+    if (!email) continue;
+    var name = String(row[1] || '').trim();
+    var role = String(row[2] || '').trim();
+    var active = parseIsActive(row[3]);
+    list.push({
+      rowNumber: i + 2,
+      email: email,
+      name: name,
+      role: role,
+      allowed_roles: parseAllowedRoles(role),
+      is_active: active
+    });
+  }
+  return list;
+}
+
+/**
+ * ค้นหาผู้มีสิทธิ์ประเมินจากอีเมลในชีต Users
+ */
+function findUserByEmail_(email) {
+  var target = normalizeEmail(email);
+  if (!target) return null;
+  var users = readAllUsers_();
+  for (var i = 0; i < users.length; i++) {
+    if (users[i].email === target) {
+      return users[i];
+    }
+  }
+  return null;
 }
 
 /**
@@ -919,10 +1027,19 @@ function findExistingEvaluationsForType(evaluations, nationalId, academicYear, e
 }
 
 /**
- * ค้นหานักศึกษาด้วยเลขบัตรประจำตัวประชาชน พร้อมตรวจสอบข้อมูลในชีตของประเภทผู้ประเมินที่เลือก
+ * ค้นหานักศึกษาด้วยเลขบัตรประจำตัวประชาชน พร้อมตรวจสอบสิทธิ์ผู้ประเมินจาก Email OTP และตรวจสอบข้อมูลในชีตของประเภทผู้ประเมินที่เลือก
  */
-function findStudentByNationalId(nationalId, evaluatorType) {
+function findStudentByNationalId(nationalId, evaluatorType, evalToken) {
   try {
+    var auth = requireActiveEvaluatorSession_(evalToken);
+    if (!auth.ok) {
+      return {
+        success: false,
+        unauthorized: true,
+        message: auth.message
+      };
+    }
+
     var cleanId = normalizeNationalId(nationalId);
     if (cleanId.length !== 13) {
       return {
@@ -932,6 +1049,12 @@ function findStudentByNationalId(nationalId, evaluatorType) {
     }
 
     var selectedType = resolveEvaluatorSheetName(evaluatorType) || '';
+    if (selectedType && auth.user.allowed_roles.indexOf(selectedType) === -1) {
+      return {
+        success: false,
+        message: 'บัญชีของท่านได้รับสิทธิ์ประเมินเฉพาะประเภท: ' + auth.user.allowed_roles.join(', ')
+      };
+    }
     var students = readAllStudents_();
     var matched = students.filter(function (s) {
       return s.national_id === cleanId;
@@ -1019,11 +1142,21 @@ function findStudentByNationalId(nationalId, evaluatorType) {
 }
 
 /**
- * บันทึกแบบประเมินสมรรถนะทางวิชาชีพครู โดยแยกบันทึกลงชีตตามประเภทผู้ประเมิน
+ * บันทึกแบบประเมินสมรรถนะทางวิชาชีพครู โดยตรวจสอบสิทธิ์ Email OTP และแยกบันทึกลงชีตตามประเภทผู้ประเมิน
  */
-function submitEvaluation(payload) {
+function submitEvaluation(payload, evalToken) {
   var lock = LockService.getScriptLock();
   try {
+    var token = evalToken || (payload && payload.eval_token) || '';
+    var auth = requireActiveEvaluatorSession_(token);
+    if (!auth.ok) {
+      return {
+        success: false,
+        unauthorized: true,
+        message: auth.message
+      };
+    }
+
     lock.waitLock(15000);
 
     if (!payload || typeof payload !== 'object') {
@@ -1041,6 +1174,13 @@ function submitEvaluation(payload) {
       return {
         success: false,
         message: 'กรุณาเลือกประเภทของผู้ประเมิน (อาจารย์นิเทศก์วิชาชีพครู / อาจารย์นิเทศก์วิชาเอก / ครูพี่เลี้ยง)'
+      };
+    }
+
+    if (auth.user.allowed_roles.indexOf(targetSheetName) === -1) {
+      return {
+        success: false,
+        message: 'บัญชีของท่านไม่มีสิทธิ์ประเมินในประเภท "' + targetSheetName + '" (สิทธิ์ที่ได้รับ: ' + auth.user.allowed_roles.join(', ') + ')'
       };
     }
 
@@ -1208,12 +1348,16 @@ if (typeof module !== 'undefined' && module.exports) {
     QUESTION_KEYS: QUESTION_KEYS,
     SCORE_GROUPS: SCORE_GROUPS,
     STUDENT_HEADERS: STUDENT_HEADERS,
+    USER_HEADERS: USER_HEADERS,
     EVALUATION_HEADERS: EVALUATION_HEADERS,
     resolveEvaluatorSheetName: resolveEvaluatorSheetName,
     findExistingEvaluationsForType: findExistingEvaluationsForType,
     mapMajorRelationToCode: mapMajorRelationToCode,
     splitFullName: splitFullName,
     normalizeNationalId: normalizeNationalId,
+    normalizeEmail: normalizeEmail,
+    parseIsActive: parseIsActive,
+    parseAllowedRoles: parseAllowedRoles,
     isEncryptedNationalId: isEncryptedNationalId,
     encryptNationalId: encryptNationalId,
     decryptNationalId: decryptNationalId,
