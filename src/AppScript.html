@@ -2518,8 +2518,8 @@
   function downloadUsersTemplate() {
     const sample = [
       { email: 'supervisor1@aru.ac.th', name: 'อาจารย์ ดร.สมชาย ใจดี', role: 'อาจารย์นิเทศก์วิชาชีพครู', is_active: true },
-      { email: 'major1@aru.ac.th', name: 'ผศ.สมหญิง รักเรียน', role: 'อาจารย์นิเทศก์วิชาเอก', is_active: true },
-      { email: 'mentor1@school.ac.th', name: 'นางสมศรี สอนดี', role: 'ครูพี่เลี้ยง', is_active: true }
+      { email: 'major.teacher@gmail.com', name: 'ผศ.สมหญิง รักเรียน', role: 'อาจารย์นิเทศก์วิชาเอก', is_active: true },
+      { email: 'mentor.school@gmail.com', name: 'นางสมศรี สอนดี', role: 'ครูพี่เลี้ยง', is_active: true }
     ];
     const ws = XLSX.utils.json_to_sheet(sample);
     ws['!cols'] = [{ wch: 28 }, { wch: 28 }, { wch: 26 }, { wch: 12 }];

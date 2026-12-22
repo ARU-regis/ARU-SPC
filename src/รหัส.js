@@ -9,6 +9,16 @@
  * รองรับพารามิเตอร์ ?page=admin เพื่อเปิดหน้าผู้ดูแลระบบโดยตรง
  */
 function doGet(e) {
+  try {
+    var cache = CacheService.getScriptCache();
+    if (cache.get('SHEETS_READY_USERS_V1') !== '1') {
+      ensureSheetsExist();
+      cache.put('SHEETS_READY_USERS_V1', '1', 21600);
+    }
+  } catch (initErr) {
+    Logger.log('ตรวจสอบชีตเบื้องต้นไม่สำเร็จ: ' + initErr.message);
+  }
+
   var page = (e && e.parameter && e.parameter.page) ? String(e.parameter.page).toLowerCase() : 'eval';
   var template = HtmlService.createTemplateFromFile('Index');
   template.initialPage = (page === 'admin') ? 'admin' : 'eval';

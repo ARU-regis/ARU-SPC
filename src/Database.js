@@ -716,6 +716,11 @@ function ensureSheetsExist() {
     usersSheet.setColumnWidth(2, 240);
     usersSheet.setColumnWidth(3, 220);
     usersSheet.setColumnWidth(4, 110);
+  } else if (usersSheet.getLastRow() === 0) {
+    usersSheet.getRange(1, 1, 1, USER_HEADERS.length).setValues([USER_HEADERS]);
+    styleHeaderRow_(usersSheet, USER_HEADERS.length);
+    usersSheet.setFrozenRows(1);
+    usersSheet.getRange('A:C').setNumberFormat('@');
   }
 
   // 4. Config Sheet
