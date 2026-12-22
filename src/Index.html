@@ -21,12 +21,17 @@
 
   <?!= include('Styles'); ?>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col thai-pattern-bg">
   <!-- ส่วนหัวเว็บไซต์ มหาวิทยาลัยราชภัฏพระนครศรีอยุธยา (โทนสีแดง-เหลือง) -->
-  <header class="aru-header text-white shadow-lg">
+  <header class="aru-header text-white shadow-lg relative z-40">
     <div class="max-w-7xl mx-auto px-4 py-4 sm:py-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-      <div class="flex items-center gap-3.5">
-        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl aru-badge-gold flex items-center justify-center shadow-lg shrink-0 font-heading font-bold text-lg sm:text-xl tracking-tight border-2 border-yellow-100/80">
+      <button
+        type="button"
+        onclick="switchMainView('home')"
+        class="flex items-center gap-3.5 text-left cursor-pointer group"
+        title="กลับสู่หน้าแรก"
+      >
+        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl aru-badge-gold flex items-center justify-center shadow-lg shrink-0 font-heading font-bold text-lg sm:text-xl tracking-tight border-2 border-yellow-100/80 group-hover:scale-105 transition">
           ARU
         </div>
         <div>
@@ -40,21 +45,66 @@
             ตามมาตรฐานวิชาชีพครู มหาวิทยาลัยราชภัฏพระนครศรีอยุธยา
           </p>
         </div>
-      </div>
+      </button>
 
-      <!-- ปุ่มสลับโหมดผู้ประเมิน / ผู้ดูแลระบบ -->
-      <nav class="flex items-center gap-2 self-start md:self-center">
-        <button
-          type="button"
-          id="navBtnEval"
-          onclick="switchMainView('eval')"
-          class="px-4 py-2 rounded-xl text-sm font-heading transition flex items-center gap-1.5 cursor-pointer bg-yellow-400 text-red-950 font-bold shadow"
-        >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
-          </svg>
-          แบบประเมิน (สำหรับผู้ประเมิน)
-        </button>
+      <!-- ปุ่มสลับเมนู: ดรอปดาวน์แบบประเมิน (2 ประเภท) / ระบบ Admin -->
+      <nav class="flex flex-wrap items-center gap-2 self-start md:self-center">
+        <div id="navEvalDropdownWrap" class="relative">
+          <button
+            type="button"
+            id="navBtnEval"
+            onclick="toggleEvalDropdown(event)"
+            aria-haspopup="true"
+            aria-expanded="false"
+            class="px-4 py-2 rounded-xl text-sm font-heading transition flex items-center gap-1.5 cursor-pointer bg-yellow-400 text-red-950 font-bold shadow"
+          >
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+            </svg>
+            <span>แบบประเมิน (สำหรับผู้ประเมิน)</span>
+            <svg id="navEvalChevron" class="w-4 h-4 transition-transform" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </button>
+
+          <!-- ดรอปดาวน์ 2 เมนู -->
+          <div id="navEvalDropdownMenu" class="hidden nav-dropdown-menu text-left fade-in">
+            <div class="px-4 py-2 bg-amber-50 border-b border-amber-200 text-[11px] font-heading font-bold text-red-900 uppercase tracking-wide">
+              เลือกช่องทางเข้าประเมิน
+            </div>
+            <button
+              type="button"
+              onclick="openEvaluatorPortal('aru')"
+              class="w-full px-4 py-3 text-left hover:bg-red-50 transition flex items-start gap-3 border-b border-amber-100 cursor-pointer"
+            >
+              <div class="w-8 h-8 rounded-lg bg-red-100 text-red-800 flex items-center justify-center shrink-0 mt-0.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                </svg>
+              </div>
+              <div>
+                <div class="font-heading font-bold text-sm text-stone-900">อาจารย์นิเทศก์วิชาชีพครูหรือวิชาเอก</div>
+                <div class="text-xs text-stone-600 mt-0.5">เข้าสู่ระบบ (Login) / ลงทะเบียนครั้งแรก</div>
+              </div>
+            </button>
+            <button
+              type="button"
+              onclick="openEvaluatorPortal('mentor')"
+              class="w-full px-4 py-3 text-left hover:bg-amber-50 transition flex items-start gap-3 cursor-pointer"
+            >
+              <div class="w-8 h-8 rounded-lg bg-yellow-100 text-amber-800 flex items-center justify-center shrink-0 mt-0.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                </svg>
+              </div>
+              <div>
+                <div class="font-heading font-bold text-sm text-stone-900">ครูพี่เลี้ยง</div>
+                <div class="text-xs text-stone-600 mt-0.5">ยืนยันตัวตนผู้ประเมิน (Email OTP)</div>
+              </div>
+            </button>
+          </div>
+        </div>
+
         <button
           type="button"
           id="navBtnAdmin"
@@ -73,6 +123,124 @@
 
   <!-- เนื้อหาหลัก -->
   <main class="flex-1">
+    <!-- หน้าแรก (Welcome Home พร้อมพื้นหลังลายไทยรูปเจดีย์จางๆ) -->
+    <section id="viewHome" class="max-w-5xl mx-auto px-4 py-8 sm:py-12 fade-in">
+      <div class="home-hero-card px-6 py-10 sm:px-12 sm:py-14 text-center">
+        <!-- พื้นหลังจางๆ ลายไทยรูปเจดีย์ (สามองค์เอกลักษณ์พระนครศรีอยุธยา + ลายกนก) -->
+        <div class="home-chedi-watermark" aria-hidden="true">
+          <svg viewBox="0 0 900 420" class="w-full max-w-4xl h-auto" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- กรอบลายกนกซ้าย-ขวา -->
+            <path d="M40 390 Q70 320 120 330 Q90 295 145 275 Q115 245 160 220" stroke="#991b1b" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M860 390 Q830 320 780 330 Q810 295 755 275 Q785 245 740 220" stroke="#991b1b" stroke-width="2.5" stroke-linecap="round"/>
+            <!-- เจดีย์องค์ซ้าย -->
+            <g fill="#991b1b">
+              <polygon points="240,125 245,175 235,175"/>
+              <rect x="228" y="175" width="24" height="8" rx="2"/>
+              <rect x="222" y="185" width="36" height="10" rx="2"/>
+              <path d="M210 250 Q210 200 240 195 Q270 200 270 250 Z"/>
+              <rect x="195" y="250" width="90" height="16" rx="2"/>
+              <rect x="182" y="268" width="116" height="18" rx="2"/>
+              <rect x="166" y="288" width="148" height="24" rx="2"/>
+              <rect x="150" y="314" width="180" height="76" rx="2"/>
+            </g>
+            <!-- เจดีย์องค์กลาง (พระเจดีย์ประธาน) -->
+            <g fill="#7f1d1d">
+              <polygon points="450,24 457,96 443,96"/>
+              <rect x="434" y="96" width="32" height="9" rx="2"/>
+              <rect x="428" y="108" width="44" height="10" rx="2"/>
+              <rect x="422" y="121" width="56" height="11" rx="2"/>
+              <rect x="415" y="135" width="70" height="14" rx="2"/>
+              <path d="M396 226 Q396 154 450 149 Q504 154 504 226 Z"/>
+              <rect x="378" y="226" width="144" height="18" rx="3"/>
+              <rect x="362" y="246" width="176" height="22" rx="3"/>
+              <rect x="342" y="270" width="216" height="26" rx="3"/>
+              <rect x="320" y="298" width="260" height="92" rx="3"/>
+            </g>
+            <!-- เจดีย์องค์ขวา -->
+            <g fill="#991b1b">
+              <polygon points="660,125 665,175 655,175"/>
+              <rect x="648" y="175" width="24" height="8" rx="2"/>
+              <rect x="642" y="185" width="36" height="10" rx="2"/>
+              <path d="M630 250 Q630 200 660 195 Q690 200 690 250 Z"/>
+              <rect x="615" y="250" width="90" height="16" rx="2"/>
+              <rect x="602" y="268" width="116" height="18" rx="2"/>
+              <rect x="586" y="288" width="148" height="24" rx="2"/>
+              <rect x="570" y="314" width="180" height="76" rx="2"/>
+            </g>
+            <!-- ฐานบัวและลายเส้นไทยด้านล่าง -->
+            <rect x="90" y="390" width="720" height="10" rx="4" fill="#b45309"/>
+            <path d="M120 408 Q150 396 180 408 T240 408 T300 408 T360 408 T420 408 T480 408 T540 408 T600 408 T660 408 T720 408 T780 408" stroke="#b45309" stroke-width="2.5" fill="none"/>
+          </svg>
+        </div>
+
+        <!-- เนื้อหาข้อความหน้าแรก -->
+        <div class="relative z-10 max-w-3xl mx-auto">
+          <div class="inline-flex items-center gap-2 px-5 py-1.5 rounded-full bg-yellow-100 border border-yellow-400 text-red-900 font-heading font-bold text-sm sm:text-base shadow-xs mb-5">
+            <span class="w-2 h-2 rounded-full bg-red-700"></span>
+            ยินดีต้อนรับ
+            <span class="w-2 h-2 rounded-full bg-red-700"></span>
+          </div>
+
+          <h2 class="text-2xl sm:text-3xl md:text-4xl font-heading font-bold text-red-950 leading-snug">
+            การประเมินสมรรถนะทางวิชาชีพครู ด้านการปฏิบัติงานและการปฏิบัติตน ตามมาตรฐานวิชาชีพครู
+          </h2>
+
+          <p class="mt-4 text-base sm:text-lg md:text-xl font-heading font-semibold text-amber-900">
+            สำหรับนักศึกษาหลักสูตรครุศาสตรบัณฑิต มหาวิทยาลัยราชภัฏพระนครศรีอยุธยา
+          </p>
+
+          <div class="w-28 h-1 bg-gradient-to-r from-red-800 via-yellow-400 to-red-800 rounded-full mx-auto my-7"></div>
+
+          <!-- ปุ่มลัดเข้าสู่ระบบประเมินทั้ง 2 ช่องทาง -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5 text-left mt-6">
+            <button
+              type="button"
+              onclick="openEvaluatorPortal('aru')"
+              class="group p-6 rounded-2xl bg-white/95 hover:bg-red-50/90 border-2 border-red-800/25 hover:border-red-800 shadow-md hover:shadow-lg transition text-left cursor-pointer flex flex-col justify-between"
+            >
+              <div>
+                <div class="w-12 h-12 rounded-xl aru-btn-crimson text-yellow-300 flex items-center justify-center shadow mb-4 group-hover:scale-105 transition">
+                  <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                  </svg>
+                </div>
+                <h3 class="font-heading font-bold text-lg text-red-950">อาจารย์นิเทศก์วิชาชีพครูหรือวิชาเอก</h3>
+                <p class="text-sm text-stone-600 mt-1.5">เข้าสู่ระบบด้วยเลขบัตรประจำตัวประชาชนและรหัสผ่าน (ลงทะเบียนครั้งแรกด้วย Email OTP)</p>
+              </div>
+              <div class="mt-4 inline-flex items-center gap-1.5 text-sm font-heading font-bold text-red-800 group-hover:translate-x-1 transition">
+                เข้าสู่หน้า Login
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+                </svg>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onclick="openEvaluatorPortal('mentor')"
+              class="group p-6 rounded-2xl bg-white/95 hover:bg-amber-50/95 border-2 border-amber-400/70 hover:border-amber-600 shadow-md hover:shadow-lg transition text-left cursor-pointer flex flex-col justify-between"
+            >
+              <div>
+                <div class="w-12 h-12 rounded-xl aru-badge-gold text-red-950 flex items-center justify-center shadow mb-4 group-hover:scale-105 transition">
+                  <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                  </svg>
+                </div>
+                <h3 class="font-heading font-bold text-lg text-red-950">ครูพี่เลี้ยง</h3>
+                <p class="text-sm text-stone-600 mt-1.5">ยืนยันตัวตนผู้ประเมินผ่านรหัส Email OTP (รองรับทุกอีเมลที่ลงทะเบียนสิทธิ์ไว้ในระบบ)</p>
+              </div>
+              <div class="mt-4 inline-flex items-center gap-1.5 text-sm font-heading font-bold text-amber-800 group-hover:translate-x-1 transition">
+                เข้าสู่หน้ายืนยันตัวตน (Email OTP)
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+                </svg>
+              </div>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <?!= include('EvalView'); ?>
     <?!= include('AdminView'); ?>
   </main>

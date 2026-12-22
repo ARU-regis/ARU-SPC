@@ -145,10 +145,11 @@
   }
 
   const AppState = {
-    currentView: window.INITIAL_PAGE || 'eval',
+    currentView: window.INITIAL_PAGE || 'home',
+    activeEvalPortal: 'mentor', // 'aru' (อาจารย์นิเทศก์ฯ Login) หรือ 'mentor' (ครูพี่เลี้ยง Email OTP)
     matchedStudentRecords: [],
     selectedStudent: null,
-    // สถานะการยืนยันตัวตนผู้ประเมินด้วย Email OTP
+    // สถานะการยืนยันตัวตนผู้ประเมิน (ทั้ง UserARU และ Email OTP)
     evalToken: sessionStorage.getItem('ARU_SPC_EVAL_TOKEN') || '',
     evalExpiresAt: Number(sessionStorage.getItem('ARU_SPC_EVAL_EXPIRES_AT')) || 0,
     evalUser: _savedEvalUser,
@@ -157,6 +158,11 @@
     otpExpiresAt: 0,
     otpCooldownUntil: 0,
     otpTimerInterval: null,
+    aruRegEmail: '',
+    aruRegExpiresAt: 0,
+    aruRegCooldownUntil: 0,
+    aruRegTimerInterval: null,
+    aruResetEmail: '',
     // สถานะผู้ดูแลระบบ (Admin)
     adminToken: sessionStorage.getItem('ARU_SPC_ADMIN_TOKEN') || '',
     adminExpiresAt: Number(sessionStorage.getItem('ARU_SPC_ADMIN_EXPIRES_AT')) || 0,
@@ -245,30 +251,130 @@
     });
 
     // กรองช่องกรอกรหัส OTP ให้รับเฉพาะตัวเลข 6 หลัก
-    const otpCodeEl = document.getElementById('otpCodeInput');
-    if (otpCodeEl) {
-      otpCodeEl.addEventListener('input', () => {
-        otpCodeEl.value = otpCodeEl.value.replace(/\D/g, '').slice(0, 6);
-      });
-    }
+    ['otpCodeInput', 'aruRegOtpInput', 'aruResetOtpInput'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('input', () => {
+          el.value = el.value.replace(/\D/g, '').slice(0, 6);
+        });
+      }
+    });
+
+    // กรองช่องกรอกเลขบัตรประชาชน 13 หลักของหน้า Login / ลงทะเบียน UserARU
+    setupCitizenIdFormatter('aruLoginNationalId', 'aruLoginNidCounter');
+    setupCitizenIdFormatter('aruRegNationalIdInput', 'aruRegNidCounter');
+
+    // ปิดเมนูดรอปดาวน์เมื่อคลิกพื้นที่อื่น
+    document.addEventListener('click', (evt) => {
+      const wrap = document.getElementById('navEvalDropdownWrap');
+      if (wrap && !wrap.contains(evt.target)) {
+        closeEvalDropdown();
+      }
+    });
 
     switchMainView(AppState.currentView);
   });
 
-  function switchMainView(view) {
-    AppState.currentView = view;
-    const evalSec = document.getElementById('viewEval');
-    const adminSec = document.getElementById('viewAdmin');
+  function setupCitizenIdFormatter(inputId, counterId) {
+    const input = document.getElementById(inputId);
+    const counter = document.getElementById(counterId);
+    if (!input) return;
+    input.addEventListener('input', () => {
+      const digits = input.value.replace(/\D/g, '').slice(0, 13);
+      let formatted = digits;
+      if (digits.length > 1) formatted = digits.slice(0, 1) + '-' + digits.slice(1);
+      if (digits.length > 5) formatted = digits.slice(0, 1) + '-' + digits.slice(1, 5) + '-' + digits.slice(5);
+      if (digits.length > 10) formatted = digits.slice(0, 1) + '-' + digits.slice(1, 5) + '-' + digits.slice(5, 10) + '-' + digits.slice(10);
+      if (digits.length > 12) formatted = digits.slice(0, 1) + '-' + digits.slice(1, 5) + '-' + digits.slice(5, 10) + '-' + digits.slice(10, 12) + '-' + digits.slice(12);
+      input.value = formatted;
+      if (counter) {
+        counter.textContent = `${digits.length}/13`;
+        counter.className = digits.length === 13
+          ? 'absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-emerald-700'
+          : 'absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-stone-500';
+      }
+    });
+  }
+
+  function toggleEvalDropdown(event) {
+    if (event) event.stopPropagation();
+    const menu = document.getElementById('navEvalDropdownMenu');
+    const chevron = document.getElementById('navEvalChevron');
+    const btn = document.getElementById('navBtnEval');
+    if (!menu) return;
+    const isHidden = menu.classList.contains('hidden');
+    menu.classList.toggle('hidden', !isHidden);
+    if (chevron) chevron.style.transform = isHidden ? 'rotate(180deg)' : '';
+    if (btn) btn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+  }
+
+  function closeEvalDropdown() {
+    const menu = document.getElementById('navEvalDropdownMenu');
+    const chevron = document.getElementById('navEvalChevron');
+    const btn = document.getElementById('navBtnEval');
+    if (menu) menu.classList.add('hidden');
+    if (chevron) chevron.style.transform = '';
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+
+  function setNavActiveButton(mode) {
     const btnEval = document.getElementById('navBtnEval');
     const btnAdmin = document.getElementById('navBtnAdmin');
+    if (!btnEval || !btnAdmin) return;
+
+    const applyActive = (btn, active) => {
+      if (active) {
+        btn.classList.add('bg-yellow-400', 'text-red-950', 'font-bold', 'shadow');
+        btn.classList.remove('bg-white/15', 'hover:bg-white/25', 'text-white', 'border', 'border-white/25');
+      } else {
+        btn.classList.remove('bg-yellow-400', 'text-red-950', 'font-bold', 'shadow');
+        btn.classList.add('bg-white/15', 'hover:bg-white/25', 'text-white', 'border', 'border-white/25');
+      }
+    };
+
+    applyActive(btnEval, mode === 'eval' || mode === 'home');
+    applyActive(btnAdmin, mode === 'admin');
+  }
+
+  function openEvaluatorPortal(portal) {
+    closeEvalDropdown();
+    const targetPortal = portal === 'aru' ? 'aru' : 'mentor';
+    AppState.activeEvalPortal = targetPortal;
+    AppState.currentView = targetPortal;
+
+    const homeSec = document.getElementById('viewHome');
+    const evalSec = document.getElementById('viewEval');
+    const adminSec = document.getElementById('viewAdmin');
+    if (homeSec) homeSec.classList.add('hidden');
+    if (adminSec) adminSec.classList.add('hidden');
+    if (evalSec) evalSec.classList.remove('hidden');
+
+    setNavActiveButton('eval');
+    initEvaluatorPortalView(targetPortal);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function switchMainView(view) {
+    closeEvalDropdown();
+    if (view === 'aru') {
+      openEvaluatorPortal('aru');
+      return;
+    }
+    if (view === 'mentor' || view === 'eval') {
+      openEvaluatorPortal('mentor');
+      return;
+    }
+
+    AppState.currentView = view || 'home';
+    const homeSec = document.getElementById('viewHome');
+    const evalSec = document.getElementById('viewEval');
+    const adminSec = document.getElementById('viewAdmin');
 
     if (view === 'admin') {
-      evalSec.classList.add('hidden');
-      adminSec.classList.remove('hidden');
-      btnAdmin.classList.add('bg-yellow-400', 'text-red-950', 'font-bold', 'shadow');
-      btnAdmin.classList.remove('bg-white/15', 'hover:bg-white/25', 'text-white', 'border', 'border-white/25');
-      btnEval.classList.remove('bg-yellow-400', 'text-red-950', 'font-bold', 'shadow');
-      btnEval.classList.add('bg-white/15', 'hover:bg-white/25', 'text-white', 'border', 'border-white/25');
+      if (homeSec) homeSec.classList.add('hidden');
+      if (evalSec) evalSec.classList.add('hidden');
+      if (adminSec) adminSec.classList.remove('hidden');
+      setNavActiveButton('admin');
 
       if (AppState.adminToken) {
         if (AppState.adminExpiresAt && Date.now() >= AppState.adminExpiresAt) {
@@ -280,14 +386,10 @@
         showAdminLoginPanel();
       }
     } else {
-      adminSec.classList.add('hidden');
-      evalSec.classList.remove('hidden');
-      btnEval.classList.add('bg-yellow-400', 'text-red-950', 'font-bold', 'shadow');
-      btnEval.classList.remove('bg-white/15', 'hover:bg-white/25', 'text-white', 'border', 'border-white/25');
-      btnAdmin.classList.remove('bg-yellow-400', 'text-red-950', 'font-bold', 'shadow');
-      btnAdmin.classList.add('bg-white/15', 'hover:bg-white/25', 'text-white', 'border', 'border-white/25');
-
-      initEvaluatorOtpView();
+      if (adminSec) adminSec.classList.add('hidden');
+      if (evalSec) evalSec.classList.add('hidden');
+      if (homeSec) homeSec.classList.remove('hidden');
+      setNavActiveButton('home');
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -935,7 +1037,7 @@
     AppState.adminData = null;
     AppState.revealFullNationalId = false;
     updateNationalIdToggleBtnUi();
-    const tbodyIds = ['evalsTableBody', 'studentSummaryTableBody', 'studentsManageTableBody', 'reportTableBody', 'usersManageTableBody'];
+    const tbodyIds = ['evalsTableBody', 'studentSummaryTableBody', 'studentsManageTableBody', 'reportTableBody', 'usersManageTableBody', 'usersAruManageTableBody'];
     tbodyIds.forEach(id => {
       const el = document.getElementById(id);
       if (el) el.innerHTML = '';
@@ -1204,6 +1306,7 @@
       renderStudentSummaryTable(res.studentSummaries);
       renderStudentsManageTable(res.studentSummaries);
       renderUsersManageTable(res.users || []);
+      renderUsersAruManageTable(res.usersAru || []);
     } catch (err) {
       setLoading(false);
       Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: err.message });
@@ -2146,10 +2249,23 @@
 
   function showEvaluatorOtpGate() {
     stopEvaluatorSessionTimer();
+    const aruGate = document.getElementById('aruLoginGate');
     const gate = document.getElementById('evaluatorOtpGate');
     const area = document.getElementById('evaluatorAuthorizedArea');
+    if (aruGate) aruGate.classList.add('hidden');
     if (gate) gate.classList.remove('hidden');
     if (area) area.classList.add('hidden');
+  }
+
+  function showAruLoginGate() {
+    stopEvaluatorSessionTimer();
+    const aruGate = document.getElementById('aruLoginGate');
+    const gate = document.getElementById('evaluatorOtpGate');
+    const area = document.getElementById('evaluatorAuthorizedArea');
+    if (gate) gate.classList.add('hidden');
+    if (area) area.classList.add('hidden');
+    if (aruGate) aruGate.classList.remove('hidden');
+    switchAruAuthMode('login');
   }
 
   function resetOtpGateToEmailStep() {
@@ -2241,18 +2357,26 @@
     const nameEl = document.getElementById('verifiedEvalName');
     const emailEl = document.getElementById('verifiedEvalEmail');
     const roleEl = document.getElementById('verifiedEvalRoleBadge');
+    const methodEl = document.getElementById('verifiedEvalAuthMethod');
     const fullName = AppState.evalUser
       ? (AppState.evalUser.display_name || ((AppState.evalUser.title ? AppState.evalUser.title + ' ' : '') + (AppState.evalUser.name || '')).trim() || AppState.evalUser.email)
       : '-';
     if (nameEl) nameEl.textContent = fullName;
     if (emailEl) emailEl.textContent = (AppState.evalUser && AppState.evalUser.email) || '-';
     if (roleEl) roleEl.textContent = (AppState.evalUser && AppState.evalUser.role) || 'ผู้มีสิทธิ์ประเมิน';
+    if (methodEl) {
+      methodEl.textContent = (AppState.evalUser && AppState.evalUser.auth_mode === 'aru_login')
+        ? 'เข้าสู่ระบบบัญชีอาจารย์นิเทศก์ (UserARU)'
+        : 'ยืนยันตัวตนครูพี่เลี้ยงผ่าน Email OTP';
+    }
 
     applyAllowedRolesToDropdown(AppState.evalUser && AppState.evalUser.allowed_roles);
     applyVerifiedEvaluatorIdentityToForm(AppState.evalUser);
 
+    const aruGate = document.getElementById('aruLoginGate');
     const gate = document.getElementById('evaluatorOtpGate');
     const area = document.getElementById('evaluatorAuthorizedArea');
+    if (aruGate) aruGate.classList.add('hidden');
     if (gate) gate.classList.add('hidden');
     if (area) area.classList.remove('hidden');
 
@@ -2261,15 +2385,25 @@
     AppState.evalSessionInterval = setInterval(checkEvaluatorSessionTick, 1000);
   }
 
-  async function initEvaluatorOtpView() {
-    if (!AppState.evalToken || (AppState.evalExpiresAt && Date.now() >= AppState.evalExpiresAt)) {
-      AppState.evalToken = '';
-      AppState.evalExpiresAt = 0;
-      AppState.evalUser = null;
-      sessionStorage.removeItem('ARU_SPC_EVAL_TOKEN');
-      sessionStorage.removeItem('ARU_SPC_EVAL_EXPIRES_AT');
-      sessionStorage.removeItem('ARU_SPC_EVAL_USER');
-      showEvaluatorOtpGate();
+  async function initEvaluatorPortalView(portal) {
+    const expectedAuthMode = portal === 'aru' ? 'aru_login' : 'mentor_otp';
+    const hasValidLocal = Boolean(AppState.evalToken) && (!AppState.evalExpiresAt || Date.now() < AppState.evalExpiresAt);
+    const samePortal = AppState.evalUser && AppState.evalUser.auth_mode === expectedAuthMode;
+
+    if (!hasValidLocal || !samePortal) {
+      if (!hasValidLocal) {
+        AppState.evalToken = '';
+        AppState.evalExpiresAt = 0;
+        AppState.evalUser = null;
+        sessionStorage.removeItem('ARU_SPC_EVAL_TOKEN');
+        sessionStorage.removeItem('ARU_SPC_EVAL_EXPIRES_AT');
+        sessionStorage.removeItem('ARU_SPC_EVAL_USER');
+      }
+      if (portal === 'aru') {
+        showAruLoginGate();
+      } else {
+        showEvaluatorOtpGate();
+      }
       return;
     }
 
@@ -2278,7 +2412,7 @@
     try {
       const res = await runServer('validateEvaluatorSession', AppState.evalToken);
       if (!res || !res.success) {
-        handleEvaluatorLogout(true, (res && res.message) || 'กรุณายืนยันตัวตนด้วย Email OTP ใหม่อีกครั้ง');
+        handleEvaluatorLogout(true, (res && res.message) || 'กรุณาเข้าสู่ระบบหรือยืนยันตัวตนใหม่อีกครั้ง');
       } else {
         enterEvaluatorAuthorizedArea(res.user, res.expiresAt);
       }
@@ -2294,9 +2428,9 @@
     if (!email) return;
 
     showOtpGateError('');
-    setLoading(true, 'กำลังตรวจสอบสิทธิ์และส่งรหัส OTP ไปยังอีเมล...');
+    setLoading(true, 'กำลังตรวจสอบสิทธิ์ครูพี่เลี้ยงและส่งรหัส OTP ไปยังอีเมล...');
     try {
-      const res = await runServer('requestEvaluatorOtp', email);
+      const res = await runServer('requestEvaluatorOtp', email, 'mentor');
       setLoading(false);
 
       if (!res || !res.success) {
@@ -2349,7 +2483,7 @@
     showOtpGateError('');
     setLoading(true, 'กำลังตรวจสอบรหัส OTP...');
     try {
-      const res = await runServer('verifyEvaluatorOtp', AppState.otpPendingEmail, code);
+      const res = await runServer('verifyEvaluatorOtp', AppState.otpPendingEmail, code, 'mentor');
       setLoading(false);
 
       if (!res || !res.success) {
@@ -2395,8 +2529,12 @@
     if (rc) rc.classList.add('hidden');
     if (errBox) errBox.classList.add('hidden');
 
-    showEvaluatorOtpGate();
-    resetOtpGateToEmailStep();
+    if (AppState.activeEvalPortal === 'aru') {
+      showAruLoginGate();
+    } else {
+      showEvaluatorOtpGate();
+      resetOtpGateToEmailStep();
+    }
 
     if (token) {
       try { await runServer('logoutEvaluator', token); } catch (e) {}
@@ -2679,6 +2817,435 @@
         forceAdminSessionExpiredLogout(res.message);
       } else {
         Swal.fire({ icon: 'error', title: 'นำเข้าไม่สำเร็จ', text: (res && res.message) || 'เกิดข้อผิดพลาด' });
+      }
+    } catch (err) {
+      setLoading(false);
+      Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: err.message });
+    }
+  }
+
+  // =========================================================================
+  // 13. ระบบ Login / ลงทะเบียนครั้งแรก (Email OTP) / รีเซ็ตรหัสผ่าน UserARU
+  // =========================================================================
+  function showAruGateError(msg) {
+    const box = document.getElementById('aruGateErrorBox');
+    if (!box) return;
+    if (!msg) {
+      box.classList.add('hidden');
+      box.textContent = '';
+    } else {
+      box.textContent = msg;
+      box.classList.remove('hidden');
+    }
+  }
+
+  function switchAruAuthMode(mode) {
+    showAruGateError('');
+    const loginForm = document.getElementById('aruLoginForm');
+    const regPanel = document.getElementById('aruRegisterPanel');
+    const rstPanel = document.getElementById('aruResetPanel');
+    const btnLogin = document.getElementById('aruModeBtnLogin');
+    const btnReg = document.getElementById('aruModeBtnRegister');
+
+    if (loginForm) loginForm.classList.toggle('hidden', mode !== 'login');
+    if (regPanel) regPanel.classList.toggle('hidden', mode !== 'register');
+    if (rstPanel) rstPanel.classList.toggle('hidden', mode !== 'reset');
+
+    if (btnLogin) {
+      const active = mode === 'login';
+      btnLogin.className = active
+        ? 'py-3 text-sm font-heading font-bold border-b-2 border-red-800 text-red-900 bg-white cursor-pointer'
+        : 'py-3 text-sm font-heading font-semibold border-b-2 border-transparent text-stone-600 hover:text-red-900 cursor-pointer';
+    }
+    if (btnReg) {
+      const active = mode === 'register';
+      btnReg.className = active
+        ? 'py-3 text-sm font-heading font-bold border-b-2 border-red-800 text-red-900 bg-white cursor-pointer'
+        : 'py-3 text-sm font-heading font-semibold border-b-2 border-transparent text-stone-600 hover:text-red-900 cursor-pointer';
+    }
+  }
+
+  function onAruRegTitleChange() {
+    const sel = document.getElementById('aruRegTitleSelect');
+    const wrap = document.getElementById('aruRegTitleOtherWrap');
+    const inp = document.getElementById('aruRegTitleOtherInput');
+    if (!sel || !wrap || !inp) return;
+    if (sel.value === '__OTHER__') {
+      wrap.classList.remove('hidden');
+      inp.focus();
+    } else {
+      wrap.classList.add('hidden');
+      inp.value = '';
+    }
+  }
+
+  function stopAruRegTimers() {
+    if (AppState.aruRegTimerInterval) {
+      clearInterval(AppState.aruRegTimerInterval);
+      AppState.aruRegTimerInterval = null;
+    }
+  }
+
+  function startAruRegCountdowns() {
+    stopAruRegTimers();
+    const tick = () => {
+      const now = Date.now();
+      const expEl = document.getElementById('aruRegCountdown');
+      const resendBtn = document.getElementById('btnAruRegResendOtp');
+
+      if (expEl && AppState.aruRegExpiresAt) {
+        const rem = Math.max(0, Math.ceil((AppState.aruRegExpiresAt - now) / 1000));
+        const m = Math.floor(rem / 60);
+        const s = rem % 60;
+        expEl.textContent = rem > 0 ? `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : 'หมดอายุแล้ว';
+      }
+      if (resendBtn) {
+        const cd = Math.max(0, Math.ceil((AppState.aruRegCooldownUntil - now) / 1000));
+        if (cd > 0) {
+          resendBtn.disabled = true;
+          resendBtn.textContent = `ขอรหัส OTP ใหม่ได้ในอีก ${cd} วินาที`;
+        } else {
+          resendBtn.disabled = false;
+          resendBtn.textContent = 'ขอรหัส OTP ใหม่';
+        }
+      }
+    };
+    tick();
+    AppState.aruRegTimerInterval = setInterval(tick, 1000);
+  }
+
+  function resetAruRegisterStep() {
+    stopAruRegTimers();
+    showAruGateError('');
+    const reqForm = document.getElementById('aruRegOtpReqForm');
+    const compForm = document.getElementById('aruRegCompleteForm');
+    if (reqForm) reqForm.classList.remove('hidden');
+    if (compForm) {
+      compForm.classList.add('hidden');
+      compForm.reset();
+    }
+    onAruRegTitleChange();
+  }
+
+  async function handleAruLogin(event) {
+    event.preventDefault();
+    const nidEl = document.getElementById('aruLoginNationalId');
+    const pwEl = document.getElementById('aruLoginPassword');
+    const cleanId = String(nidEl ? nidEl.value : '').replace(/\D/g, '');
+    const password = pwEl ? pwEl.value : '';
+
+    if (cleanId.length !== 13) {
+      showAruGateError('กรุณากรอกรหัสบัตรประจำตัวประชาชนให้ครบ 13 หลัก');
+      if (nidEl) nidEl.focus();
+      return;
+    }
+
+    showAruGateError('');
+    setLoading(true, 'กำลังตรวจสอบข้อมูลเข้าสู่ระบบ...');
+    try {
+      const res = await runServer('loginAruSupervisor', cleanId, password);
+      setLoading(false);
+
+      if (!res || !res.success) {
+        showAruGateError((res && res.message) || 'เข้าสู่ระบบไม่สำเร็จ');
+        if (pwEl) pwEl.select();
+        return;
+      }
+
+      if (nidEl) {
+        nidEl.value = '';
+        nidEl.dispatchEvent(new Event('input'));
+      }
+      if (pwEl) pwEl.value = '';
+
+      AppState.evalToken = res.token;
+      sessionStorage.setItem('ARU_SPC_EVAL_TOKEN', res.token);
+      enterEvaluatorAuthorizedArea(res.user, res.expiresAt);
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: res.message || 'เข้าสู่ระบบสำเร็จ',
+        showConfirmButton: false,
+        timer: 3500
+      });
+    } catch (err) {
+      setLoading(false);
+      showAruGateError('เกิดข้อผิดพลาดในการเชื่อมต่อ: ' + err.message);
+    }
+  }
+
+  async function handleRequestAruRegisterOtp(event) {
+    event.preventDefault();
+    const emailEl = document.getElementById('aruRegEmailInput');
+    const email = String(emailEl ? emailEl.value : '').trim().toLowerCase();
+    if (!email) return;
+
+    showAruGateError('');
+    setLoading(true, 'กำลังตรวจสอบสิทธิ์อาจารย์นิเทศก์และส่งรหัส Email OTP...');
+    try {
+      const res = await runServer('requestAruRegisterOtp', email);
+      setLoading(false);
+
+      if (!res || !res.success) {
+        showAruGateError((res && res.message) || 'ไม่สามารถส่งรหัส OTP ลงทะเบียนได้');
+        return;
+      }
+
+      AppState.aruRegEmail = res.email || email;
+      AppState.aruRegExpiresAt = res.expiresAt || (Date.now() + 300000);
+      AppState.aruRegCooldownUntil = Date.now() + ((res.cooldownSec || 60) * 1000);
+
+      document.getElementById('aruRegMaskedEmail').textContent = res.maskedEmail || email;
+      document.getElementById('aruRegRefCode').textContent = res.refCode || '-';
+
+      // เติมคำนำหน้าชื่อและชื่อ-นามสกุลจากตาราง Users ให้อัตโนมัติ
+      if (res.prefill) {
+        const titleSel = document.getElementById('aruRegTitleSelect');
+        const titleOther = document.getElementById('aruRegTitleOtherInput');
+        const nameInp = document.getElementById('aruRegNameInput');
+        const t = String(res.prefill.title || '').trim();
+        if (titleSel && t) {
+          const hasOpt = Array.from(titleSel.options).some(o => o.value === t && o.value !== '__OTHER__');
+          if (hasOpt) {
+            titleSel.value = t;
+            onAruRegTitleChange();
+          } else {
+            titleSel.value = '__OTHER__';
+            onAruRegTitleChange();
+            if (titleOther) titleOther.value = t;
+          }
+        }
+        if (nameInp && res.prefill.name) {
+          nameInp.value = res.prefill.name;
+        }
+      }
+
+      document.getElementById('aruRegOtpReqForm').classList.add('hidden');
+      document.getElementById('aruRegCompleteForm').classList.remove('hidden');
+      document.getElementById('aruRegOtpInput').focus();
+      startAruRegCountdowns();
+    } catch (err) {
+      setLoading(false);
+      showAruGateError('เกิดข้อผิดพลาดในการเชื่อมต่อ: ' + err.message);
+    }
+  }
+
+  async function handleResendAruRegisterOtp() {
+    if (!AppState.aruRegEmail) {
+      resetAruRegisterStep();
+      return;
+    }
+    const emailEl = document.getElementById('aruRegEmailInput');
+    if (emailEl) emailEl.value = AppState.aruRegEmail;
+    await handleRequestAruRegisterOtp({ preventDefault: () => {} });
+  }
+
+  async function handleCompleteAruRegistration(event) {
+    event.preventDefault();
+    const otp = String(document.getElementById('aruRegOtpInput').value || '').replace(/\D/g, '');
+    const nid = String(document.getElementById('aruRegNationalIdInput').value || '').replace(/\D/g, '');
+    const pw = document.getElementById('aruRegPasswordInput').value;
+    const pwConfirm = document.getElementById('aruRegPasswordConfirmInput').value;
+    const titleSelVal = document.getElementById('aruRegTitleSelect').value;
+    const title = titleSelVal === '__OTHER__'
+      ? document.getElementById('aruRegTitleOtherInput').value.trim()
+      : titleSelVal.trim();
+    const name = document.getElementById('aruRegNameInput').value.trim();
+
+    if (otp.length !== 6) {
+      showAruGateError('กรุณากรอกรหัส OTP ตัวเลขให้ครบ 6 หลัก');
+      return;
+    }
+    if (nid.length !== 13) {
+      showAruGateError('กรุณากรอกรหัสบัตรประจำตัวประชาชนให้ครบ 13 หลัก (ใช้เป็นชื่อผู้ใช้งานเท่านั้น)');
+      return;
+    }
+    if (pw.length < 6) {
+      showAruGateError('กรุณากำหนดรหัสผ่านอย่างน้อย 6 ตัวอักษร');
+      return;
+    }
+    if (pw !== pwConfirm) {
+      showAruGateError('รหัสผ่านและยืนยันรหัสผ่านไม่ตรงกัน กรุณาตรวจสอบอีกครั้ง');
+      return;
+    }
+
+    showAruGateError('');
+    setLoading(true, 'กำลังยืนยัน Email OTP และสร้างบัญชี UserARU...');
+    try {
+      const res = await runServer('completeAruRegistration', {
+        email: AppState.aruRegEmail,
+        otp: otp,
+        national_id: nid,
+        password: pw,
+        title: title,
+        name: name
+      });
+      setLoading(false);
+
+      if (!res || !res.success) {
+        showAruGateError((res && res.message) || 'ลงทะเบียนไม่สำเร็จ');
+        return;
+      }
+
+      stopAruRegTimers();
+      resetAruRegisterStep();
+      AppState.evalToken = res.token;
+      sessionStorage.setItem('ARU_SPC_EVAL_TOKEN', res.token);
+      enterEvaluatorAuthorizedArea(res.user, res.expiresAt);
+      Swal.fire({
+        icon: 'success',
+        title: 'ลงทะเบียนเข้าใช้งานสำเร็จ!',
+        text: 'ครั้งต่อไปสามารถเข้าสู่ระบบด้วยรหัสบัตรประจำตัวประชาชนและรหัสผ่านได้ทันที',
+        confirmButtonColor: '#991b1b'
+      });
+    } catch (err) {
+      setLoading(false);
+      showAruGateError('เกิดข้อผิดพลาดในการลงทะเบียน: ' + err.message);
+    }
+  }
+
+  async function handleRequestAruResetOtp(event) {
+    event.preventDefault();
+    const email = String(document.getElementById('aruResetEmailInput').value || '').trim().toLowerCase();
+    if (!email) return;
+
+    showAruGateError('');
+    setLoading(true, 'กำลังส่งรหัส OTP รีเซ็ตรหัสผ่าน...');
+    try {
+      const res = await runServer('requestAruPasswordResetOtp', email);
+      setLoading(false);
+      if (!res || !res.success) {
+        showAruGateError((res && res.message) || 'ไม่สามารถส่งรหัส OTP ได้');
+        return;
+      }
+      AppState.aruResetEmail = res.email || email;
+      document.getElementById('aruResetMaskedEmail').textContent = res.maskedEmail || email;
+      document.getElementById('aruResetRefCode').textContent = res.refCode || '-';
+      document.getElementById('aruResetReqForm').classList.add('hidden');
+      document.getElementById('aruResetConfirmForm').classList.remove('hidden');
+      document.getElementById('aruResetOtpInput').focus();
+    } catch (err) {
+      setLoading(false);
+      showAruGateError('เกิดข้อผิดพลาด: ' + err.message);
+    }
+  }
+
+  async function handleConfirmAruResetPassword(event) {
+    event.preventDefault();
+    const otp = String(document.getElementById('aruResetOtpInput').value || '').replace(/\D/g, '');
+    const nw = document.getElementById('aruResetNewPass').value;
+    const cf = document.getElementById('aruResetNewPassConfirm').value;
+
+    if (otp.length !== 6) {
+      showAruGateError('กรุณากรอกรหัส OTP ให้ครบ 6 หลัก');
+      return;
+    }
+    if (nw.length < 6) {
+      showAruGateError('รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษร');
+      return;
+    }
+    if (nw !== cf) {
+      showAruGateError('รหัสผ่านใหม่และยืนยันรหัสผ่านไม่ตรงกัน');
+      return;
+    }
+
+    showAruGateError('');
+    setLoading(true, 'กำลังบันทึกรหัสผ่านใหม่...');
+    try {
+      const res = await runServer('resetAruPasswordWithOtp', AppState.aruResetEmail, otp, nw);
+      setLoading(false);
+      if (!res || !res.success) {
+        showAruGateError((res && res.message) || 'รีเซ็ตรหัสผ่านไม่สำเร็จ');
+        return;
+      }
+      document.getElementById('aruResetConfirmForm').reset();
+      document.getElementById('aruResetConfirmForm').classList.add('hidden');
+      document.getElementById('aruResetReqForm').classList.remove('hidden');
+      switchAruAuthMode('login');
+      Swal.fire({ icon: 'success', title: 'ตั้งรหัสผ่านใหม่เรียบร้อยแล้ว', text: res.message });
+    } catch (err) {
+      setLoading(false);
+      showAruGateError('เกิดข้อผิดพลาด: ' + err.message);
+    }
+  }
+
+  // =========================================================================
+  // 14. จัดการตารางบัญชีอาจารย์นิเทศก์ (Admin UserARU Table)
+  // =========================================================================
+  function renderUsersAruManageTable(list) {
+    const tbody = document.getElementById('usersAruManageTableBody');
+    const badge = document.getElementById('usersAruCountBadge');
+    if (badge) badge.textContent = `${(list || []).length} บัญชี`;
+    if (!tbody) return;
+
+    if (!list || list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-stone-500">ยังไม่มีอาจารย์นิเทศก์ลงทะเบียนใน UserARU</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = list.map(u => {
+      const statusBtn = u.is_active
+        ? `<button type="button" onclick="handleToggleUserAruActive('${escapeHtml(u.email)}', false)" class="px-2.5 py-1 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-semibold cursor-pointer">ใช้งานอยู่</button>`
+        : `<button type="button" onclick="handleToggleUserAruActive('${escapeHtml(u.email)}', true)" class="px-2.5 py-1 rounded-full bg-stone-200 hover:bg-stone-300 text-stone-700 text-xs font-semibold cursor-pointer">ระงับสิทธิ์</button>`;
+      const fullName = ((u.title ? u.title + ' ' : '') + (u.name || '')).trim() || '-';
+      return `
+        <tr>
+          <td class="font-mono text-xs text-stone-800 font-semibold">${escapeHtml(u.national_id_masked || '-')}</td>
+          <td class="font-mono text-xs text-red-900">${escapeHtml(u.email)}</td>
+          <td class="font-semibold text-stone-900 text-xs">${escapeHtml(fullName)}</td>
+          <td class="text-xs text-stone-700">${escapeHtml(u.role || '-')}</td>
+          <td class="text-center">${statusBtn}</td>
+          <td class="text-center">
+            <button type="button" onclick="confirmDeleteUserAru('${escapeHtml(u.email)}')" class="px-2 py-1 rounded bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold cursor-pointer">ลบ</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  async function handleToggleUserAruActive(email, nextActive) {
+    setLoading(true, 'กำลังอัปเดตสถานะบัญชี UserARU...');
+    try {
+      const res = await runServer('toggleUserAruActiveStatus', AppState.adminToken, email, nextActive);
+      setLoading(false);
+      if (res && res.success) {
+        if (AppState.adminData) AppState.adminData.usersAru = res.usersAru || [];
+        renderUsersAruManageTable(res.usersAru || []);
+      } else if (res && res.unauthorized) {
+        forceAdminSessionExpiredLogout(res.message);
+      } else {
+        Swal.fire({ icon: 'error', title: 'ไม่สำเร็จ', text: (res && res.message) || 'เกิดข้อผิดพลาด' });
+      }
+    } catch (err) {
+      setLoading(false);
+      Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: err.message });
+    }
+  }
+
+  async function confirmDeleteUserAru(email) {
+    const ok = await Swal.fire({
+      icon: 'warning',
+      title: 'ยืนยันลบบัญชี UserARU?',
+      text: `ต้องการลบบัญชีอาจารย์นิเทศก์ "${email}" ออกจาก UserARU ใช่หรือไม่? (หากต้องการเข้าใช้งานอีกครั้งจะต้องลงทะเบียนด้วย Email OTP ใหม่)`,
+      showCancelButton: true,
+      confirmButtonText: 'ลบบัญชี',
+      cancelButtonText: 'ยกเลิก',
+      confirmButtonColor: '#dc2626'
+    });
+    if (!ok.isConfirmed) return;
+
+    setLoading(true, 'กำลังลบบัญชี UserARU...');
+    try {
+      const res = await runServer('deleteUserAruRecord', AppState.adminToken, email);
+      setLoading(false);
+      if (res && res.success) {
+        if (AppState.adminData) AppState.adminData.usersAru = res.usersAru || [];
+        renderUsersAruManageTable(res.usersAru || []);
+      } else if (res && res.unauthorized) {
+        forceAdminSessionExpiredLogout(res.message);
+      } else {
+        Swal.fire({ icon: 'error', title: 'ลบไม่สำเร็จ', text: (res && res.message) || 'เกิดข้อผิดพลาด' });
       }
     } catch (err) {
       setLoading(false);

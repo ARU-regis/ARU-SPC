@@ -1,6 +1,269 @@
-<section id="viewEval" class="max-w-5xl mx-auto px-4 py-6 pb-20 fade-in">
-  <!-- ด่านยืนยันตัวตนด้วย Email OTP ก่อนเข้าใช้งานระบบประเมิน -->
-  <div id="evaluatorOtpGate" class="max-w-lg mx-auto mt-4 aru-card overflow-hidden border-t-4 border-t-red-800 fade-in">
+<section id="viewEval" class="hidden max-w-5xl mx-auto px-4 py-6 pb-20 fade-in">
+  <!-- ด่านที่ 1: หน้า Login และลงทะเบียนครั้งแรกสำหรับ อาจารย์นิเทศก์วิชาชีพครูหรือวิชาเอก (UserARU) -->
+  <div id="aruLoginGate" class="hidden max-w-lg mx-auto mt-3 aru-card overflow-hidden border-t-4 border-t-red-800 fade-in">
+    <div class="bg-gradient-to-r from-[#6b0f1a] via-[#991b1b] to-[#b4232c] px-6 py-5 text-white border-b-2 border-yellow-400">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-yellow-400 text-red-950 flex items-center justify-center shadow shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+          </svg>
+        </div>
+        <div>
+          <h2 class="text-lg sm:text-xl font-heading font-bold">อาจารย์นิเทศก์วิชาชีพครูหรือวิชาเอก</h2>
+          <p class="text-xs sm:text-sm text-yellow-200 mt-0.5">เข้าสู่ระบบด้วยเลขบัตรประจำตัวประชาชนและรหัสผ่าน (UserARU)</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- แท็บสลับ เข้าสู่ระบบ / ลงทะเบียนครั้งแรก -->
+    <div class="grid grid-cols-2 border-b border-amber-200 bg-amber-50/70">
+      <button
+        type="button"
+        id="aruModeBtnLogin"
+        onclick="switchAruAuthMode('login')"
+        class="py-3 text-sm font-heading font-bold border-b-2 border-red-800 text-red-900 bg-white cursor-pointer"
+      >
+        เข้าสู่ระบบ (Login)
+      </button>
+      <button
+        type="button"
+        id="aruModeBtnRegister"
+        onclick="switchAruAuthMode('register')"
+        class="py-3 text-sm font-heading font-semibold border-b-2 border-transparent text-stone-600 hover:text-red-900 cursor-pointer"
+      >
+        ลงทะเบียนครั้งแรก (Email OTP)
+      </button>
+    </div>
+
+    <div class="p-6 sm:p-7 space-y-5">
+      <!-- 1. ฟอร์มเข้าสู่ระบบ (Login ด้วยเลขบัตรฯ + รหัสผ่าน) -->
+      <form id="aruLoginForm" onsubmit="handleAruLogin(event)" class="space-y-4">
+        <div>
+          <label class="aru-label" for="aruLoginNationalId">ชื่อผู้ใช้งาน (รหัสบัตรประจำตัวประชาชน 13 หลัก) <span class="req-star">*</span></label>
+          <div class="relative">
+            <input
+              type="text"
+              id="aruLoginNationalId"
+              class="aru-input text-base tracking-wider pr-14"
+              placeholder="กรอกรหัสบัตรประจำตัวประชาชน 13 หลัก"
+              maxlength="17"
+              inputmode="numeric"
+              autocomplete="username"
+              required
+            />
+            <span id="aruLoginNidCounter" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-stone-500">0/13</span>
+          </div>
+        </div>
+        <div>
+          <label class="aru-label" for="aruLoginPassword">รหัสผ่าน (Password) <span class="req-star">*</span></label>
+          <input
+            type="password"
+            id="aruLoginPassword"
+            class="aru-input text-base"
+            placeholder="กรอกรหัสผ่านของท่าน"
+            autocomplete="current-password"
+            required
+          />
+        </div>
+        <button
+          type="submit"
+          class="w-full py-3 rounded-xl aru-btn-crimson font-heading font-semibold shadow-md border-b-2 border-yellow-400 transition cursor-pointer"
+        >
+          เข้าสู่ระบบ
+        </button>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-amber-200/80 text-xs sm:text-sm">
+          <button type="button" onclick="switchAruAuthMode('register')" class="text-red-800 hover:underline font-semibold cursor-pointer">
+            ใช้งานครั้งแรก? ลงทะเบียนด้วย Email OTP
+          </button>
+          <button type="button" onclick="switchAruAuthMode('reset')" class="text-stone-600 hover:text-red-800 hover:underline font-medium cursor-pointer">
+            ลืมรหัสผ่าน?
+          </button>
+        </div>
+      </form>
+
+      <!-- 2. ฟอร์มลงทะเบียนเข้าใช้งานครั้งแรก (ยืนยัน Email OTP -> กำหนดเลขบัตรประชาชนเป็น User + Password) -->
+      <div id="aruRegisterPanel" class="hidden space-y-4">
+        <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 leading-relaxed">
+          <strong>ขั้นตอนการลงทะเบียนครั้งแรก (เฉพาะอาจารย์นิเทศก์วิชาชีพครูและวิชาเอก):</strong><br/>
+          1) ยืนยันตัวตนด้วย Email OTP → 2) กรอกรหัสบัตรประจำตัวประชาชน 13 หลักเพื่อใช้เป็นชื่อผู้ใช้งาน (User) และกำหนดรหัสผ่าน
+        </div>
+
+        <!-- ขั้นตอน 2.1: ขอ OTP ทางอีเมล -->
+        <form id="aruRegOtpReqForm" onsubmit="handleRequestAruRegisterOtp(event)" class="space-y-4">
+          <div>
+            <label class="aru-label" for="aruRegEmailInput">อีเมลที่ลงทะเบียนสิทธิ์ไว้ในระบบ <span class="req-star">*</span></label>
+            <input
+              type="email"
+              id="aruRegEmailInput"
+              class="aru-input text-base"
+              placeholder="เช่น teacher@gmail.com หรือ somchai@aru.ac.th"
+              autocomplete="email"
+              required
+            />
+            <p class="text-xs text-stone-500 mt-1">รองรับทุกอีเมลที่ได้รับสิทธิ์อาจารย์นิเทศก์วิชาชีพครูหรือวิชาเอกในระบบ</p>
+          </div>
+          <button
+            type="submit"
+            class="w-full py-3 rounded-xl aru-btn-crimson font-heading font-semibold shadow-md border-b-2 border-yellow-400 transition cursor-pointer"
+          >
+            ส่งรหัส Email OTP เพื่อลงทะเบียน
+          </button>
+        </form>
+
+        <!-- ขั้นตอน 2.2: ยืนยัน OTP + กำหนดเลขบัตรประชาชน (User) + รหัสผ่าน -->
+        <form id="aruRegCompleteForm" onsubmit="handleCompleteAruRegistration(event)" class="hidden space-y-3.5">
+          <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-300 text-xs text-emerald-950 space-y-1">
+            <div class="font-bold">ส่งรหัส OTP ไปยังอีเมล <span id="aruRegMaskedEmail" class="text-red-900">-</span> แล้ว</div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span>รหัสอ้างอิง (Ref): <strong id="aruRegRefCode" class="px-2 py-0.5 rounded bg-yellow-300 text-red-950 font-mono">-</strong></span>
+              <span>หมดอายุใน: <strong id="aruRegCountdown" class="font-mono text-red-800">05:00</strong></span>
+            </div>
+          </div>
+
+          <div>
+            <label class="aru-label text-sm" for="aruRegOtpInput">รหัส OTP 6 หลักที่ได้รับทางอีเมล <span class="req-star">*</span></label>
+            <input
+              type="text"
+              id="aruRegOtpInput"
+              class="aru-input text-center text-xl font-mono font-bold tracking-[0.45em]"
+              placeholder="000000"
+              maxlength="6"
+              inputmode="numeric"
+              required
+            />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div class="sm:col-span-5">
+              <label class="aru-label text-sm" for="aruRegTitleSelect">คำนำหน้าชื่อ</label>
+              <select id="aruRegTitleSelect" onchange="onAruRegTitleChange()" class="aru-select text-sm">
+                <option value="">-- เลือก --</option>
+                <option value="นาย">นาย</option>
+                <option value="นาง">นาง</option>
+                <option value="นางสาว">นางสาว</option>
+                <option value="อาจารย์">อาจารย์</option>
+                <option value="อาจารย์ ดร.">อาจารย์ ดร.</option>
+                <option value="ผศ.">ผศ.</option>
+                <option value="ผศ.ดร.">ผศ.ดร.</option>
+                <option value="รศ.">รศ.</option>
+                <option value="รศ.ดร.">รศ.ดร.</option>
+                <option value="ศ.">ศ.</option>
+                <option value="ศ.ดร.">ศ.ดร.</option>
+                <option value="ว่าที่ร้อยตรี">ว่าที่ร้อยตรี</option>
+                <option value="ว่าที่ร้อยตรีหญิง">ว่าที่ร้อยตรีหญิง</option>
+                <option value="__OTHER__">อื่นๆ (โปรดระบุ)</option>
+              </select>
+              <div id="aruRegTitleOtherWrap" class="hidden mt-1.5">
+                <input type="text" id="aruRegTitleOtherInput" class="aru-input text-sm" placeholder="ระบุคำนำหน้า" />
+              </div>
+            </div>
+            <div class="sm:col-span-7">
+              <label class="aru-label text-sm" for="aruRegNameInput">ชื่อ-นามสกุล <span class="req-star">*</span></label>
+              <input type="text" id="aruRegNameInput" class="aru-input text-sm" placeholder="ชื่อ-นามสกุล" required />
+            </div>
+          </div>
+
+          <div>
+            <label class="aru-label text-sm" for="aruRegNationalIdInput">กำหนดรหัสบัตรประจำตัวประชาชน 13 หลัก (ใช้เป็น User เท่านั้น) <span class="req-star">*</span></label>
+            <div class="relative">
+              <input
+                type="text"
+                id="aruRegNationalIdInput"
+                class="aru-input text-base tracking-wider pr-14"
+                placeholder="กรอกตัวเลข 13 หลักเพื่อใช้เป็นชื่อผู้ใช้งาน"
+                maxlength="17"
+                inputmode="numeric"
+                required
+              />
+              <span id="aruRegNidCounter" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-stone-500">0/13</span>
+            </div>
+            <p class="text-[11px] text-stone-500 mt-1">ระบบจะเข้ารหัสเลขบัตรประจำตัวประชาชนเพื่อความปลอดภัย และใช้สำหรับเข้าสู่ระบบเท่านั้น</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="aru-label text-sm" for="aruRegPasswordInput">กำหนดรหัสผ่าน (อย่างน้อย 6 ตัว) <span class="req-star">*</span></label>
+              <input type="password" id="aruRegPasswordInput" class="aru-input text-sm" minlength="6" autocomplete="new-password" required />
+            </div>
+            <div>
+              <label class="aru-label text-sm" for="aruRegPasswordConfirmInput">ยืนยันรหัสผ่าน <span class="req-star">*</span></label>
+              <input type="password" id="aruRegPasswordConfirmInput" class="aru-input text-sm" minlength="6" autocomplete="new-password" required />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            class="w-full py-3 rounded-xl aru-badge-gold hover:brightness-105 font-heading font-bold text-base shadow-md border-2 border-red-900/20 transition cursor-pointer"
+          >
+            ยืนยัน OTP และลงทะเบียนเข้าใช้งาน
+          </button>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-amber-200/80 text-xs">
+            <button type="button" id="btnAruRegResendOtp" onclick="handleResendAruRegisterOtp()" class="text-red-800 hover:underline font-semibold disabled:text-stone-400 cursor-pointer">
+              ขอรหัส OTP ใหม่
+            </button>
+            <button type="button" onclick="resetAruRegisterStep()" class="text-stone-600 hover:underline cursor-pointer">
+              เปลี่ยนอีเมล
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- 3. ฟอร์มรีเซ็ตรหัสผ่านด้วย Email OTP -->
+      <div id="aruResetPanel" class="hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="font-heading font-bold text-red-950 text-base">รีเซ็ตรหัสผ่านด้วย Email OTP</h3>
+          <button type="button" onclick="switchAruAuthMode('login')" class="text-xs text-stone-600 hover:text-red-800 hover:underline cursor-pointer">
+            ← กลับหน้าเข้าสู่ระบบ
+          </button>
+        </div>
+
+        <form id="aruResetReqForm" onsubmit="handleRequestAruResetOtp(event)" class="space-y-3.5">
+          <div>
+            <label class="aru-label text-sm" for="aruResetEmailInput">อีเมลที่ลงทะเบียนไว้ใน UserARU <span class="req-star">*</span></label>
+            <input type="email" id="aruResetEmailInput" class="aru-input text-base" placeholder="กรอกอีเมลของท่าน" required />
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl aru-btn-crimson font-heading font-semibold text-sm cursor-pointer">
+            ส่งรหัส OTP เพื่อรีเซ็ตรหัสผ่าน
+          </button>
+        </form>
+
+        <form id="aruResetConfirmForm" onsubmit="handleConfirmAruResetPassword(event)" class="hidden space-y-3.5">
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950">
+            ส่งรหัส OTP ไปที่ <strong id="aruResetMaskedEmail">-</strong> (Ref: <strong id="aruResetRefCode" class="font-mono">-</strong>)
+          </div>
+          <div>
+            <label class="aru-label text-sm" for="aruResetOtpInput">รหัส OTP 6 หลัก <span class="req-star">*</span></label>
+            <input type="text" id="aruResetOtpInput" class="aru-input text-center text-xl font-mono font-bold tracking-[0.45em]" maxlength="6" inputmode="numeric" required />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="aru-label text-sm" for="aruResetNewPass">รหัสผ่านใหม่ (อย่างน้อย 6 ตัว) <span class="req-star">*</span></label>
+              <input type="password" id="aruResetNewPass" class="aru-input text-sm" minlength="6" required />
+            </div>
+            <div>
+              <label class="aru-label text-sm" for="aruResetNewPassConfirm">ยืนยันรหัสผ่านใหม่ <span class="req-star">*</span></label>
+              <input type="password" id="aruResetNewPassConfirm" class="aru-input text-sm" minlength="6" required />
+            </div>
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl aru-badge-gold font-heading font-bold text-sm cursor-pointer">
+            บันทึกรหัสผ่านใหม่
+          </button>
+        </form>
+      </div>
+
+      <div id="aruGateErrorBox" class="hidden p-3.5 rounded-xl bg-red-50 border border-red-300 text-red-800 text-sm font-medium"></div>
+
+      <div class="pt-2 border-t border-amber-100 text-center">
+        <button type="button" onclick="switchMainView('home')" class="text-xs text-stone-500 hover:text-red-800 hover:underline cursor-pointer">
+          ← กลับสู่หน้าแรก
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ด่านที่ 2: ยืนยันตัวตนด้วย Email OTP สำหรับ ครูพี่เลี้ยง -->
+  <div id="evaluatorOtpGate" class="hidden max-w-lg mx-auto mt-3 aru-card overflow-hidden border-t-4 border-t-red-800 fade-in">
     <div class="bg-gradient-to-r from-[#6b0f1a] via-[#991b1b] to-[#b4232c] px-6 py-5 text-white border-b-2 border-yellow-400">
       <div class="flex items-center gap-3">
         <div class="w-11 h-11 rounded-xl bg-yellow-400 text-red-950 flex items-center justify-center shadow shrink-0">
@@ -10,7 +273,7 @@
         </div>
         <div>
           <h2 class="text-lg sm:text-xl font-heading font-bold">ยืนยันตัวตนผู้ประเมิน (Email OTP)</h2>
-          <p class="text-xs sm:text-sm text-yellow-200 mt-0.5">กรุณายืนยันตัวตนด้วยอีเมลที่ได้รับสิทธิ์ก่อนเข้ากรอกคะแนนประเมิน</p>
+          <p class="text-xs sm:text-sm text-yellow-200 mt-0.5">สำหรับครูพี่เลี้ยง — กรุณายืนยันตัวตนด้วยอีเมลก่อนเข้ากรอกคะแนนประเมิน</p>
         </div>
       </div>
     </div>
@@ -94,6 +357,12 @@
       </form>
 
       <div id="otpGateErrorBox" class="hidden p-3.5 rounded-xl bg-red-50 border border-red-300 text-red-800 text-sm font-medium"></div>
+
+      <div class="pt-2 border-t border-amber-100 text-center">
+        <button type="button" onclick="switchMainView('home')" class="text-xs text-stone-500 hover:text-red-800 hover:underline cursor-pointer">
+          ← กลับสู่หน้าแรก
+        </button>
+      </div>
     </div>
   </div>
 
@@ -113,7 +382,7 @@
             <span id="verifiedEvalRoleBadge" class="px-2.5 py-0.5 rounded-full bg-yellow-300 text-red-950 text-xs font-semibold"></span>
           </div>
           <div class="text-xs text-stone-600 mt-0.5">
-            ยืนยันตัวตนผ่าน Email OTP แล้ว: <strong id="verifiedEvalEmail" class="text-emerald-800">-</strong>
+            <span id="verifiedEvalAuthMethod">ยืนยันตัวตนแล้ว</span>: <strong id="verifiedEvalEmail" class="text-emerald-800">-</strong>
           </div>
         </div>
       </div>

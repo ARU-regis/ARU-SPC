@@ -650,6 +650,35 @@
                 </tbody>
               </table>
             </div>
+
+            <!-- ตารางบัญชีอาจารย์นิเทศก์ที่ลงทะเบียนแล้ว (UserARU) -->
+            <div class="mt-6 pt-5 border-t border-amber-200">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                  <h3 class="font-heading font-bold text-stone-900 text-base">บัญชีอาจารย์นิเทศก์ที่ลงทะเบียนแล้ว (UserARU)</h3>
+                  <p class="text-xs text-stone-600">ใช้เข้าสู่ระบบด้วยเลขบัตรประจำตัวประชาชนและรหัสผ่าน (เฉพาะอาจารย์นิเทศก์วิชาชีพครูและวิชาเอก)</p>
+                </div>
+                <span id="usersAruCountBadge" class="px-3 py-1 rounded-full bg-red-100 text-red-950 text-xs font-bold border border-red-200">0 บัญชี</span>
+              </div>
+
+              <div class="overflow-x-auto border border-amber-200 rounded-xl max-h-[380px] overflow-y-auto">
+                <table class="aru-table">
+                  <thead>
+                    <tr>
+                      <th class="text-left">Username (เลขบัตรฯ)</th>
+                      <th class="text-left">อีเมล</th>
+                      <th class="text-left">คำนำหน้า-ชื่อ</th>
+                      <th class="text-left">สิทธิ์ประเมิน</th>
+                      <th>สถานะ</th>
+                      <th>จัดการ</th>
+                    </tr>
+                  </thead>
+                  <tbody id="usersAruManageTableBody">
+                    <tr><td colspan="6" class="text-center py-6 text-stone-500">ยังไม่มีอาจารย์นิเทศก์ลงทะเบียนใน UserARU</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </div>
       </div>

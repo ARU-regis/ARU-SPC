@@ -461,6 +461,17 @@ function getAdminDashboardData(token, filters) {
       reportRows: reportRows,
       studentSummaries: studentSummaries,
       users: readAllUsers_(),
+      usersAru: readAllUserAru_().map(function (u) {
+        return {
+          national_id_masked: u.national_id_masked,
+          email: u.email,
+          title: u.title,
+          name: u.name,
+          role: u.role,
+          is_active: u.is_active,
+          updated_at: u.updated_at
+        };
+      }),
       spreadsheetInfo: {
         id: ss.getId(),
         name: ss.getName(),
@@ -1012,6 +1023,97 @@ function deleteUserRecord(token, emailInput) {
       }
     }
     return { success: false, message: 'ไม่พบอีเมลที่ต้องการลบ' };
+  } catch (err) {
+    return { success: false, message: 'เกิดข้อผิดพลาด: ' + err.message };
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
+  }
+}
+
+/**
+ * คืนรายการ UserARU แบบปลอดภัย (ไม่ส่งรหัสผ่านหรือเลขบัตรเต็ม)
+ */
+function getSafeUserAruList_() {
+  return readAllUserAru_().map(function (u) {
+    return {
+      national_id_masked: u.national_id_masked,
+      email: u.email,
+      title: u.title,
+      name: u.name,
+      role: u.role,
+      is_active: u.is_active,
+      updated_at: u.updated_at
+    };
+  });
+}
+
+/**
+ * เปิด/ปิดสถานะบัญชีอาจารย์นิเทศก์ (UserARU)
+ */
+function toggleUserAruActiveStatus(token, emailInput, nextActive) {
+  var lock = LockService.getScriptLock();
+  try {
+    if (!validateAdminToken_(token)) {
+      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ (เกิน 30 นาที) กรุณาเข้าสู่ระบบใหม่' };
+    }
+    lock.waitLock(15000);
+
+    var email = normalizeEmail(emailInput);
+    var ss = ensureSheetsExist();
+    var sheet = ss.getSheetByName(SHEET_NAMES.USER_ARU);
+    var lastRow = sheet.getLastRow();
+    if (lastRow < 2) return { success: false, message: 'ไม่พบข้อมูลบัญชี UserARU' };
+
+    var emails = sheet.getRange(2, 4, lastRow - 1, 1).getDisplayValues();
+    for (var i = 0; i < emails.length; i++) {
+      if (normalizeEmail(emails[i][0]) === email) {
+        var flag = parseIsActive(nextActive);
+        sheet.getRange(i + 2, 8).setValue(flag);
+        sheet.getRange(i + 2, 9).setNumberFormat('@').setValue(formatDateTimeThai_(new Date()));
+        return {
+          success: true,
+          message: flag ? 'เปิดใช้งานบัญชี UserARU เรียบร้อยแล้ว' : 'ระงับบัญชี UserARU เรียบร้อยแล้ว',
+          usersAru: getSafeUserAruList_()
+        };
+      }
+    }
+    return { success: false, message: 'ไม่พบบัญชี UserARU ที่ต้องการแก้ไข' };
+  } catch (err) {
+    return { success: false, message: 'เกิดข้อผิดพลาด: ' + err.message };
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
+  }
+}
+
+/**
+ * ลบบัญชีอาจารย์นิเทศก์ออกจากชีต UserARU
+ */
+function deleteUserAruRecord(token, emailInput) {
+  var lock = LockService.getScriptLock();
+  try {
+    if (!validateAdminToken_(token)) {
+      return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ (เกิน 30 นาที) กรุณาเข้าสู่ระบบใหม่' };
+    }
+    lock.waitLock(15000);
+
+    var email = normalizeEmail(emailInput);
+    var ss = ensureSheetsExist();
+    var sheet = ss.getSheetByName(SHEET_NAMES.USER_ARU);
+    var lastRow = sheet.getLastRow();
+    if (lastRow < 2) return { success: false, message: 'ไม่พบข้อมูลบัญชี UserARU' };
+
+    var emails = sheet.getRange(2, 4, lastRow - 1, 1).getDisplayValues();
+    for (var i = emails.length - 1; i >= 0; i--) {
+      if (normalizeEmail(emails[i][0]) === email) {
+        sheet.deleteRow(i + 2);
+        return {
+          success: true,
+          message: 'ลบบัญชี UserARU เรียบร้อยแล้ว',
+          usersAru: getSafeUserAruList_()
+        };
+      }
+    }
+    return { success: false, message: 'ไม่พบบัญชี UserARU ที่ต้องการลบ' };
   } catch (err) {
     return { success: false, message: 'เกิดข้อผิดพลาด: ' + err.message };
   } finally {

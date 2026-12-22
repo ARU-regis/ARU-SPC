@@ -259,4 +259,47 @@
     from { opacity: 0; transform: translateY(6px); }
     to { opacity: 1; transform: translateY(0); }
   }
+
+  /* พื้นหลังลายไทยประจำยามจางๆ สำหรับหน้าแรกและพื้นที่หลัก */
+  .thai-pattern-bg {
+    background-color: #fbf7f2;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%23b45309' stroke-opacity='0.075' stroke-width='1'%3E%3Cpath d='M48 8 L62 28 L88 48 L62 68 L48 88 L34 68 L8 48 L34 28 Z'/%3E%3Cpath d='M48 20 L56 36 L76 48 L56 60 L48 76 L40 60 L20 48 L40 36 Z'/%3E%3Ccircle cx='48' cy='48' r='5'/%3E%3Cpath d='M0 0 L14 14 M96 0 L82 14 M0 96 L14 82 M96 96 L82 82'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 96px 96px;
+  }
+
+  /* การ์ดหน้าแรกพร้อมเงาและขอบทองสง่างาม */
+  .home-hero-card {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(180deg, rgba(255, 253, 248, 0.96) 0%, rgba(254, 249, 236, 0.95) 100%);
+    border: 1.5px solid #e7d3a8;
+    border-top: 5px solid #991b1b;
+    border-radius: 1.5rem;
+    box-shadow: 0 12px 34px rgba(107, 15, 26, 0.1);
+  }
+
+  .home-chedi-watermark {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    opacity: 0.11;
+    z-index: 0;
+  }
+
+  /* เมนูดรอปดาวน์บน Navbar */
+  .nav-dropdown-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 0.5rem);
+    min-width: 19rem;
+    background: #ffffff;
+    border: 1.5px solid #eab308;
+    border-radius: 1rem;
+    box-shadow: 0 16px 36px rgba(69, 10, 10, 0.24);
+    z-index: 60;
+    overflow: hidden;
+  }
 </style>

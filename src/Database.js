@@ -10,9 +10,15 @@ var EVALUATOR_TYPES = [
   'ครูพี่เลี้ยง'
 ];
 
+var ARU_SUPERVISOR_TYPES = [
+  'อาจารย์นิเทศก์วิชาชีพครู',
+  'อาจารย์นิเทศก์วิชาเอก'
+];
+
 var SHEET_NAMES = {
   STUDENTS: 'Students',
   USERS: 'Users',
+  USER_ARU: 'UserARU',
   CONFIG: 'Config',
   LEGACY_EVALUATIONS: 'Evaluations'
 };
@@ -23,6 +29,18 @@ var USER_HEADERS = [
   'name',
   'role',
   'is_active'
+];
+
+var USER_ARU_HEADERS = [
+  'username_national_id',
+  'national_id_masked',
+  'password_hash',
+  'email',
+  'title',
+  'name',
+  'role',
+  'is_active',
+  'updated_at'
 ];
 
 var STUDENT_HEADERS = [
@@ -366,7 +384,8 @@ function maskNationalId(nationalId) {
 function getNationalIdEncryptionStats_() {
   var ss = ensureSheetsExist();
   var targets = [
-    { name: SHEET_NAMES.STUDENTS, col: 3 }
+    { name: SHEET_NAMES.STUDENTS, col: 3 },
+    { name: SHEET_NAMES.USER_ARU, col: 1 }
   ];
   for (var t = 0; t < EVALUATOR_TYPES.length; t++) {
     targets.push({ name: EVALUATOR_TYPES[t], col: 5 });
@@ -783,7 +802,32 @@ function ensureSheetsExist() {
     migrateUsersSheetIfNeeded_(usersSheet);
   }
 
-  // 4. Config Sheet
+  // 4. UserARU Sheet (บัญชี Login ของอาจารย์นิเทศก์วิชาชีพครู / อาจารย์นิเทศก์วิชาเอก)
+  var userAruSheet = ss.getSheetByName(SHEET_NAMES.USER_ARU);
+  if (!userAruSheet) {
+    userAruSheet = ss.insertSheet(SHEET_NAMES.USER_ARU);
+    userAruSheet.getRange(1, 1, 1, USER_ARU_HEADERS.length).setValues([USER_ARU_HEADERS]);
+    styleHeaderRow_(userAruSheet, USER_ARU_HEADERS.length);
+    userAruSheet.setFrozenRows(1);
+    userAruSheet.getRange('A:G').setNumberFormat('@');
+    userAruSheet.getRange('I:I').setNumberFormat('@');
+    userAruSheet.setColumnWidth(1, 210);
+    userAruSheet.setColumnWidth(2, 160);
+    userAruSheet.setColumnWidth(3, 210);
+    userAruSheet.setColumnWidth(4, 230);
+    userAruSheet.setColumnWidth(5, 130);
+    userAruSheet.setColumnWidth(6, 210);
+    userAruSheet.setColumnWidth(7, 250);
+    userAruSheet.setColumnWidth(8, 100);
+    userAruSheet.setColumnWidth(9, 160);
+  } else if (userAruSheet.getLastRow() === 0) {
+    userAruSheet.getRange(1, 1, 1, USER_ARU_HEADERS.length).setValues([USER_ARU_HEADERS]);
+    styleHeaderRow_(userAruSheet, USER_ARU_HEADERS.length);
+    userAruSheet.setFrozenRows(1);
+    userAruSheet.getRange('A:G').setNumberFormat('@');
+  }
+
+  // 5. Config Sheet
   var configSheet = ss.getSheetByName(SHEET_NAMES.CONFIG);
   if (!configSheet) {
     configSheet = ss.insertSheet(SHEET_NAMES.CONFIG);
@@ -801,7 +845,7 @@ function ensureSheetsExist() {
 
   // ลบชีตเริ่มต้น "แผ่น1" หรือ "Sheet1" หากว่างเปล่าและมีชีตอื่นแล้ว
   var defaultSheet = ss.getSheetByName('Sheet1') || ss.getSheetByName('แผ่น1');
-  if (defaultSheet && ss.getSheets().length > 6 && defaultSheet.getLastRow() === 0) {
+  if (defaultSheet && ss.getSheets().length > 7 && defaultSheet.getLastRow() === 0) {
     try {
       ss.deleteSheet(defaultSheet);
     } catch (e) {
@@ -920,6 +964,88 @@ function readAllUsers_() {
     });
   }
   return list;
+}
+
+/**
+ * กรองสิทธิ์ให้เหลือเฉพาะอาจารย์นิเทศก์วิชาชีพครู และ/หรือ อาจารย์นิเทศก์วิชาเอก (ไม่อนุญาตครูพี่เลี้ยง)
+ */
+function filterAruSupervisorRoles(roleVal) {
+  var all = parseAllowedRoles(roleVal);
+  return all.filter(function (r) {
+    return ARU_SUPERVISOR_TYPES.indexOf(r) !== -1;
+  });
+}
+
+/**
+ * อ่านข้อมูลบัญชีอาจารย์นิเทศก์ทั้งหมดจากชีต UserARU
+ */
+function readAllUserAru_() {
+  var ss = ensureSheetsExist();
+  var sheet = ss.getSheetByName(SHEET_NAMES.USER_ARU);
+  if (!sheet) return [];
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+
+  var values = sheet.getRange(2, 1, lastRow - 1, USER_ARU_HEADERS.length).getDisplayValues();
+  var list = [];
+  for (var i = 0; i < values.length; i++) {
+    var row = values[i];
+    var nid = decryptNationalId(row[0]);
+    var email = normalizeEmail(row[3]);
+    if (!nid && !email) continue;
+    var title = String(row[4] || '').trim();
+    var name = String(row[5] || '').trim();
+    var role = String(row[6] || '').trim() || ARU_SUPERVISOR_TYPES.join(', ');
+    var allowedAru = filterAruSupervisorRoles(role);
+    if (allowedAru.length === 0) {
+      allowedAru = ARU_SUPERVISOR_TYPES.slice();
+    }
+    list.push({
+      rowNumber: i + 2,
+      national_id: nid,
+      national_id_masked: String(row[1] || '').trim() || maskNationalId(nid),
+      password_hash: String(row[2] || '').trim(),
+      email: email,
+      title: title,
+      name: name,
+      display_name: ((title ? title + ' ' : '') + name).trim() || email,
+      role: allowedAru.join(', '),
+      allowed_roles: allowedAru,
+      is_active: parseIsActive(row[7]),
+      updated_at: String(row[8] || '').trim()
+    });
+  }
+  return list;
+}
+
+/**
+ * ค้นหาบัญชีอาจารย์นิเทศก์จากเลขบัตรประจำตัวประชาชนในชีต UserARU
+ */
+function findUserAruByNationalId_(nationalId) {
+  var cleanId = normalizeNationalId(nationalId);
+  if (cleanId.length !== 13) return null;
+  var list = readAllUserAru_();
+  for (var i = 0; i < list.length; i++) {
+    if (list[i].national_id === cleanId) {
+      return list[i];
+    }
+  }
+  return null;
+}
+
+/**
+ * ค้นหาบัญชีอาจารย์นิเทศก์จากอีเมลในชีต UserARU
+ */
+function findUserAruByEmail_(email) {
+  var target = normalizeEmail(email);
+  if (!target) return null;
+  var list = readAllUserAru_();
+  for (var i = 0; i < list.length; i++) {
+    if (list[i].email === target) {
+      return list[i];
+    }
+  }
+  return null;
 }
 
 /**
@@ -1413,10 +1539,12 @@ function submitEvaluation(payload, evalToken) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     EVALUATOR_TYPES: EVALUATOR_TYPES,
+    ARU_SUPERVISOR_TYPES: ARU_SUPERVISOR_TYPES,
     QUESTION_KEYS: QUESTION_KEYS,
     SCORE_GROUPS: SCORE_GROUPS,
     STUDENT_HEADERS: STUDENT_HEADERS,
     USER_HEADERS: USER_HEADERS,
+    USER_ARU_HEADERS: USER_ARU_HEADERS,
     EVALUATION_HEADERS: EVALUATION_HEADERS,
     resolveEvaluatorSheetName: resolveEvaluatorSheetName,
     findExistingEvaluationsForType: findExistingEvaluationsForType,
@@ -1426,6 +1554,7 @@ if (typeof module !== 'undefined' && module.exports) {
     normalizeEmail: normalizeEmail,
     parseIsActive: parseIsActive,
     parseAllowedRoles: parseAllowedRoles,
+    filterAruSupervisorRoles: filterAruSupervisorRoles,
     isEncryptedNationalId: isEncryptedNationalId,
     encryptNationalId: encryptNationalId,
     decryptNationalId: decryptNationalId,

@@ -11,17 +11,18 @@
 function doGet(e) {
   try {
     var cache = CacheService.getScriptCache();
-    if (cache.get('SHEETS_READY_USERS_V2') !== '1') {
+    if (cache.get('SHEETS_READY_USERS_V3') !== '1') {
       ensureSheetsExist();
-      cache.put('SHEETS_READY_USERS_V2', '1', 21600);
+      cache.put('SHEETS_READY_USERS_V3', '1', 21600);
     }
   } catch (initErr) {
     Logger.log('ตรวจสอบชีตเบื้องต้นไม่สำเร็จ: ' + initErr.message);
   }
 
-  var page = (e && e.parameter && e.parameter.page) ? String(e.parameter.page).toLowerCase() : 'eval';
+  var page = (e && e.parameter && e.parameter.page) ? String(e.parameter.page).toLowerCase() : 'home';
+  var validPages = ['home', 'admin', 'aru', 'mentor', 'eval'];
   var template = HtmlService.createTemplateFromFile('Index');
-  template.initialPage = (page === 'admin') ? 'admin' : 'eval';
+  template.initialPage = validPages.indexOf(page) !== -1 ? page : 'home';
 
   return template
     .evaluate()
