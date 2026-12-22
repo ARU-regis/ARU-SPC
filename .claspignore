@@ -3,6 +3,7 @@
 !src/appsscript.json
 !src/รหัส.js
 !src/Database.js
+!src/AuthService.js
 !src/AdminService.js
 !src/Index.html
 !src/Styles.html
@@ -12,6 +13,7 @@
 !appsscript.json
 !รหัส.js
 !Database.js
+!AuthService.js
 !AdminService.js
 !Index.html
 !Styles.html
