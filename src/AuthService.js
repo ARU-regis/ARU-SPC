@@ -191,7 +191,7 @@ function requestEvaluatorOtp(emailInput) {
     var expiresAt = nowMs + (EVAL_OTP_TTL * 1000);
     var otpHash = hashOtpCode(email, otpCode, refCode);
 
-    var displayName = user.name || email;
+    var displayName = ((user.title ? user.title + ' ' : '') + (user.name || '')).trim() || email;
     var roleLabel = user.role || 'ผู้ประเมินสมรรถนะวิชาชีพครู';
     var subject = '[ARU-SPC] รหัส OTP ยืนยันตัวตนผู้ประเมิน (Ref: ' + refCode + ')';
     var plainBody =
@@ -336,11 +336,14 @@ function verifyEvaluatorOtp(emailInput, otpInput) {
       };
     }
 
+    var displayFullName = ((user.title ? user.title + ' ' : '') + (user.name || '')).trim() || user.email;
     var token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '') + '_' + nowMs;
     var expiresAt = nowMs + EVAL_SESSION_MS;
     var sessionData = {
       email: user.email,
-      name: user.name,
+      title: user.title || '',
+      name: user.name || '',
+      display_name: displayFullName,
       role: user.role,
       allowedRoles: user.allowed_roles,
       issuedAt: nowMs,
@@ -356,11 +359,13 @@ function verifyEvaluatorOtp(emailInput, otpInput) {
       sessionTtlSec: EVAL_SESSION_TTL,
       user: {
         email: user.email,
-        name: user.name,
+        title: user.title || '',
+        name: user.name || '',
+        display_name: displayFullName,
         role: user.role,
         allowed_roles: user.allowed_roles
       },
-      message: 'ยืนยันตัวตนสำเร็จ ยินดีต้อนรับ ' + (user.name || user.email)
+      message: 'ยืนยันตัวตนสำเร็จ ยินดีต้อนรับ ' + displayFullName
     };
   } catch (err) {
     return {
@@ -379,12 +384,15 @@ function validateEvaluatorSession(token) {
     if (!check.ok) {
       return { success: false, unauthorized: true, message: check.message };
     }
+    var displayFullName = ((check.user.title ? check.user.title + ' ' : '') + (check.user.name || '')).trim() || check.user.email;
     return {
       success: true,
       expiresAt: check.session.expiresAt,
       user: {
         email: check.user.email,
-        name: check.user.name,
+        title: check.user.title || '',
+        name: check.user.name || '',
+        display_name: displayFullName,
         role: check.user.role,
         allowed_roles: check.user.allowed_roles
       }

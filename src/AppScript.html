@@ -651,6 +651,7 @@
     }
 
     updateAlreadyEvaluatedState(Boolean(showAlreadyEvalPopup));
+    applyVerifiedEvaluatorIdentityToForm(AppState.evalUser);
   }
 
   function onEvaluatorPrefixChange() {
@@ -913,6 +914,7 @@
   function resetForNextStudent() {
     document.getElementById('evaluationForm').reset();
     onEvaluatorPrefixChange();
+    applyVerifiedEvaluatorIdentityToForm(AppState.evalUser);
     document.getElementById('evaluationForm').classList.remove('hidden');
     document.getElementById('alreadyEvaluatedBanner').classList.add('hidden');
     document.querySelectorAll('.unanswered-error').forEach(el => el.classList.remove('unanswered-error'));
@@ -2202,6 +2204,32 @@
     if (el) el.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   }
 
+  function applyVerifiedEvaluatorIdentityToForm(user) {
+    if (!user) return;
+    const prefixSel = document.getElementById('evaluatorPrefix');
+    const prefixOther = document.getElementById('evaluatorPrefixOther');
+    const nameInput = document.getElementById('evaluatorName');
+
+    const title = String(user.title || '').trim();
+    const name = String(user.name || '').trim();
+
+    if (prefixSel && title) {
+      const hasOption = Array.from(prefixSel.options).some(o => o.value === title && o.value !== '__OTHER__');
+      if (hasOption) {
+        prefixSel.value = title;
+        onEvaluatorPrefixChange();
+      } else {
+        prefixSel.value = '__OTHER__';
+        onEvaluatorPrefixChange();
+        if (prefixOther) prefixOther.value = title;
+      }
+    }
+
+    if (nameInput && name) {
+      nameInput.value = name;
+    }
+  }
+
   function enterEvaluatorAuthorizedArea(user, expiresAtMs) {
     stopOtpTimers();
     showOtpGateError('');
@@ -2213,11 +2241,15 @@
     const nameEl = document.getElementById('verifiedEvalName');
     const emailEl = document.getElementById('verifiedEvalEmail');
     const roleEl = document.getElementById('verifiedEvalRoleBadge');
-    if (nameEl) nameEl.textContent = (AppState.evalUser && AppState.evalUser.name) || '-';
+    const fullName = AppState.evalUser
+      ? (AppState.evalUser.display_name || ((AppState.evalUser.title ? AppState.evalUser.title + ' ' : '') + (AppState.evalUser.name || '')).trim() || AppState.evalUser.email)
+      : '-';
+    if (nameEl) nameEl.textContent = fullName;
     if (emailEl) emailEl.textContent = (AppState.evalUser && AppState.evalUser.email) || '-';
     if (roleEl) roleEl.textContent = (AppState.evalUser && AppState.evalUser.role) || 'ผู้มีสิทธิ์ประเมิน';
 
     applyAllowedRolesToDropdown(AppState.evalUser && AppState.evalUser.allowed_roles);
+    applyVerifiedEvaluatorIdentityToForm(AppState.evalUser);
 
     const gate = document.getElementById('evaluatorOtpGate');
     const area = document.getElementById('evaluatorAuthorizedArea');
@@ -2382,6 +2414,20 @@
   // =========================================================================
   // 12. ระบบจัดการผู้มีสิทธิ์ประเมิน (Admin Users Tab)
   // =========================================================================
+  function onAdminUserTitleChange() {
+    const sel = document.getElementById('userTitleInput');
+    const wrap = document.getElementById('userTitleOtherWrap');
+    const inp = document.getElementById('userTitleOtherInput');
+    if (!sel || !wrap || !inp) return;
+    if (sel.value === '__OTHER__') {
+      wrap.classList.remove('hidden');
+      inp.focus();
+    } else {
+      wrap.classList.add('hidden');
+      inp.value = '';
+    }
+  }
+
   function renderUsersManageTable(list) {
     const tbody = document.getElementById('usersManageTableBody');
     const badge = document.getElementById('usersListCountBadge');
@@ -2389,7 +2435,7 @@
     if (!tbody) return;
 
     if (!list || list.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" class="text-center py-8 text-stone-500">ยังไม่มีรายชื่อผู้มีสิทธิ์ประเมินในตาราง Users</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-stone-500">ยังไม่มีรายชื่อผู้มีสิทธิ์ประเมินในตาราง Users</td></tr>';
       return;
     }
 
@@ -2401,6 +2447,7 @@
       return `
         <tr>
           <td class="font-mono text-xs text-red-900 font-semibold">${escapeHtml(u.email)}</td>
+          <td class="text-stone-700 text-xs font-medium">${escapeHtml(u.title || '-')}</td>
           <td class="font-semibold text-stone-900">${escapeHtml(u.name || '-')}</td>
           <td class="text-xs text-stone-700">${escapeHtml(u.role || 'ทั้งหมด')}</td>
           <td class="text-center">${statusBtn}</td>
@@ -2420,6 +2467,25 @@
     const u = users.find(item => item.email === email);
     if (!u) return;
     document.getElementById('userEmailInput').value = u.email;
+    const titleSel = document.getElementById('userTitleInput');
+    const titleOther = document.getElementById('userTitleOtherInput');
+    const titleVal = String(u.title || '').trim();
+    if (titleSel) {
+      if (!titleVal) {
+        titleSel.value = '';
+        onAdminUserTitleChange();
+      } else {
+        const hasOpt = Array.from(titleSel.options).some(o => o.value === titleVal && o.value !== '__OTHER__');
+        if (hasOpt) {
+          titleSel.value = titleVal;
+          onAdminUserTitleChange();
+        } else {
+          titleSel.value = '__OTHER__';
+          onAdminUserTitleChange();
+          if (titleOther) titleOther.value = titleVal;
+        }
+      }
+    }
     document.getElementById('userNameInput').value = u.name || '';
     const roleSel = document.getElementById('userRoleInput');
     if (roleSel) {
@@ -2433,14 +2499,21 @@
   function resetAdminUserForm() {
     const form = document.getElementById('adminUserForm');
     if (form) form.reset();
+    onAdminUserTitleChange();
     const chk = document.getElementById('userIsActiveInput');
     if (chk) chk.checked = true;
   }
 
   async function handleSaveUserRecord(event) {
     event.preventDefault();
+    const titleSelVal = document.getElementById('userTitleInput').value;
+    const titleVal = titleSelVal === '__OTHER__'
+      ? document.getElementById('userTitleOtherInput').value.trim()
+      : titleSelVal.trim();
+
     const payload = {
       email: document.getElementById('userEmailInput').value.trim().toLowerCase(),
+      title: titleVal,
       name: document.getElementById('userNameInput').value.trim(),
       role: document.getElementById('userRoleInput').value,
       is_active: document.getElementById('userIsActiveInput').checked
@@ -2517,12 +2590,12 @@
 
   function downloadUsersTemplate() {
     const sample = [
-      { email: 'supervisor1@aru.ac.th', name: 'อาจารย์ ดร.สมชาย ใจดี', role: 'อาจารย์นิเทศก์วิชาชีพครู', is_active: true },
-      { email: 'major.teacher@gmail.com', name: 'ผศ.สมหญิง รักเรียน', role: 'อาจารย์นิเทศก์วิชาเอก', is_active: true },
-      { email: 'mentor.school@gmail.com', name: 'นางสมศรี สอนดี', role: 'ครูพี่เลี้ยง', is_active: true }
+      { email: 'supervisor1@aru.ac.th', title: 'อาจารย์ ดร.', name: 'สมชาย ใจดี', role: 'อาจารย์นิเทศก์วิชาชีพครู', is_active: true },
+      { email: 'major.teacher@gmail.com', title: 'ผศ.', name: 'สมหญิง รักเรียน', role: 'อาจารย์นิเทศก์วิชาเอก', is_active: true },
+      { email: 'mentor.school@gmail.com', title: 'นาง', name: 'สมศรี สอนดี', role: 'ครูพี่เลี้ยง', is_active: true }
     ];
     const ws = XLSX.utils.json_to_sheet(sample);
-    ws['!cols'] = [{ wch: 28 }, { wch: 28 }, { wch: 26 }, { wch: 12 }];
+    ws['!cols'] = [{ wch: 28 }, { wch: 16 }, { wch: 24 }, { wch: 26 }, { wch: 12 }];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Users');
     XLSX.writeFile(wb, 'แม่แบบรายชื่อผู้มีสิทธิ์ประเมิน_Users_ARU-SPC.xlsx');
@@ -2555,6 +2628,7 @@
           if (!email || !email.includes('@')) return;
           parsed.push({
             email: email,
+            title: pick(r, ['title', 'คำนำหน้า', 'คำนำหน้าชื่อ', 'prefix']),
             name: pick(r, ['name', 'ชื่อ-นามสกุล', 'ชื่อ', 'ชื่อผู้ประเมิน']) || email,
             role: pick(r, ['role', 'บทบาท', 'ประเภทผู้ประเมิน', 'สิทธิ์']) || 'ทั้งหมด',
             is_active: pick(r, ['is_active', 'active', 'สถานะ'])
@@ -2562,7 +2636,7 @@
         });
 
         if (parsed.length === 0) {
-          Swal.fire({ icon: 'warning', title: 'ไม่พบอีเมลที่ถูกต้องในไฟล์', text: 'กรุณาตรวจสอบว่ามีหัวตาราง email, name, role, is_active' });
+          Swal.fire({ icon: 'warning', title: 'ไม่พบอีเมลที่ถูกต้องในไฟล์', text: 'กรุณาตรวจสอบว่ามีหัวตาราง email, title, name, role, is_active' });
           return;
         }
 

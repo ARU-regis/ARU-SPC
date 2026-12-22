@@ -786,7 +786,7 @@ function migrateEncryptAllNationalIds(token) {
 }
 
 /**
- * เพิ่มหรือแก้ไขรายชื่อผู้มีสิทธิ์ประเมินในชีต Users (email, name, role, is_active)
+ * เพิ่มหรือแก้ไขรายชื่อผู้มีสิทธิ์ประเมินในชีต Users (email, title, name, role, is_active)
  */
 function saveUserRecord(token, userObj) {
   var lock = LockService.getScriptLock();
@@ -804,6 +804,7 @@ function saveUserRecord(token, userObj) {
     if (!isValidEmailFormat(email)) {
       return { success: false, message: 'กรุณากรอกรูปแบบอีเมลให้ถูกต้อง' };
     }
+    var title = String(userObj.title || '').trim();
     var name = String(userObj.name || '').trim();
     if (!name) {
       return { success: false, message: 'กรุณากรอกชื่อ-นามสกุลผู้มีสิทธิ์ประเมิน' };
@@ -820,8 +821,8 @@ function saveUserRecord(token, userObj) {
       var emails = sheet.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
       for (var i = 0; i < emails.length; i++) {
         if (normalizeEmail(emails[i][0]) === email) {
-          sheet.getRange(i + 2, 1, 1, 3).setNumberFormat('@');
-          sheet.getRange(i + 2, 1, 1, 4).setValues([[email, name, role, isActive]]);
+          sheet.getRange(i + 2, 1, 1, 4).setNumberFormat('@');
+          sheet.getRange(i + 2, 1, 1, USER_HEADERS.length).setValues([[email, title, name, role, isActive]]);
           updated = true;
           break;
         }
@@ -830,8 +831,8 @@ function saveUserRecord(token, userObj) {
 
     if (!updated) {
       var nextRow = sheet.getLastRow() + 1;
-      sheet.getRange(nextRow, 1, 1, 3).setNumberFormat('@');
-      sheet.getRange(nextRow, 1, 1, 4).setValues([[email, name, role, isActive]]);
+      sheet.getRange(nextRow, 1, 1, 4).setNumberFormat('@');
+      sheet.getRange(nextRow, 1, 1, USER_HEADERS.length).setValues([[email, title, name, role, isActive]]);
     }
 
     return {
@@ -869,6 +870,7 @@ function uploadUsersBatch(token, records, mode) {
     existing.forEach(function (u) {
       mapByEmail[u.email] = {
         email: u.email,
+        title: u.title || '',
         name: u.name,
         role: u.role || 'ทั้งหมด',
         is_active: Boolean(u.is_active)
@@ -886,6 +888,7 @@ function uploadUsersBatch(token, records, mode) {
         skipped++;
         continue;
       }
+      var title = String(r.title || '').trim();
       var name = String(r.name || '').trim() || email;
       var role = String(r.role || '').trim() || 'ทั้งหมด';
       var active = r.is_active === '' || r.is_active === undefined || r.is_active === null
@@ -899,6 +902,7 @@ function uploadUsersBatch(token, records, mode) {
       }
       mapByEmail[email] = {
         email: email,
+        title: title,
         name: name,
         role: role,
         is_active: active
@@ -911,7 +915,7 @@ function uploadUsersBatch(token, records, mode) {
 
     var finalList = Object.keys(mapByEmail).sort().map(function (k) {
       var u = mapByEmail[k];
-      return [u.email, u.name, u.role, u.is_active];
+      return [u.email, u.title, u.name, u.role, u.is_active];
     });
 
     var lastRow = sheet.getLastRow();
@@ -919,7 +923,7 @@ function uploadUsersBatch(token, records, mode) {
       sheet.getRange(2, 1, lastRow - 1, USER_HEADERS.length).clearContent();
     }
     if (finalList.length > 0) {
-      sheet.getRange(2, 1, finalList.length, 3).setNumberFormat('@');
+      sheet.getRange(2, 1, finalList.length, 4).setNumberFormat('@');
       sheet.getRange(2, 1, finalList.length, USER_HEADERS.length).setValues(finalList);
     }
 
@@ -963,7 +967,7 @@ function toggleUserActiveStatus(token, emailInput, nextActive) {
     for (var i = 0; i < emails.length; i++) {
       if (normalizeEmail(emails[i][0]) === email) {
         var flag = parseIsActive(nextActive);
-        sheet.getRange(i + 2, 4).setValue(flag);
+        sheet.getRange(i + 2, 5).setValue(flag);
         return {
           success: true,
           message: flag ? 'เปิดใช้งานสิทธิ์ผู้ประเมินเรียบร้อยแล้ว' : 'ปิดใช้งานสิทธิ์ผู้ประเมินเรียบร้อยแล้ว',

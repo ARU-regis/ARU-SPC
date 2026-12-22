@@ -542,8 +542,31 @@
                   <input type="email" id="userEmailInput" class="aru-input text-sm" placeholder="เช่น teacher@gmail.com หรือ somchai@aru.ac.th" required />
                 </div>
                 <div>
+                  <label class="aru-label text-xs" for="userTitleInput">คำนำหน้าชื่อ (title)</label>
+                  <select id="userTitleInput" onchange="onAdminUserTitleChange()" class="aru-select text-sm">
+                    <option value="">-- เลือกคำนำหน้าชื่อ --</option>
+                    <option value="นาย">นาย</option>
+                    <option value="นาง">นาง</option>
+                    <option value="นางสาว">นางสาว</option>
+                    <option value="อาจารย์">อาจารย์</option>
+                    <option value="อาจารย์ ดร.">อาจารย์ ดร.</option>
+                    <option value="ผศ.">ผศ.</option>
+                    <option value="ผศ.ดร.">ผศ.ดร.</option>
+                    <option value="รศ.">รศ.</option>
+                    <option value="รศ.ดร.">รศ.ดร.</option>
+                    <option value="ศ.">ศ.</option>
+                    <option value="ศ.ดร.">ศ.ดร.</option>
+                    <option value="ว่าที่ร้อยตรี">ว่าที่ร้อยตรี</option>
+                    <option value="ว่าที่ร้อยตรีหญิง">ว่าที่ร้อยตรีหญิง</option>
+                    <option value="__OTHER__">อื่นๆ (โปรดระบุ)</option>
+                  </select>
+                  <div id="userTitleOtherWrap" class="hidden mt-2">
+                    <input type="text" id="userTitleOtherInput" class="aru-input text-sm" placeholder="ระบุคำนำหน้าชื่อ เช่น คุณครู, ดร." />
+                  </div>
+                </div>
+                <div>
                   <label class="aru-label text-xs" for="userNameInput">ชื่อ-นามสกุล (name) <span class="req-star">*</span></label>
-                  <input type="text" id="userNameInput" class="aru-input text-sm" placeholder="อาจารย์ ดร.สมชาย ใจดี" required />
+                  <input type="text" id="userNameInput" class="aru-input text-sm" placeholder="สมชาย ใจดี" required />
                 </div>
                 <div>
                   <label class="aru-label text-xs" for="userRoleInput">บทบาท / สิทธิ์ประเภทผู้ประเมิน (role)</label>
@@ -577,7 +600,7 @@
                   ดาวน์โหลดไฟล์ตัวอย่าง
                 </button>
               </div>
-              <p class="text-xs text-stone-600">รองรับหัวตาราง: <code>email</code>, <code>name</code>, <code>role</code>, <code>is_active</code></p>
+              <p class="text-xs text-stone-600">รองรับหัวตาราง: <code>email</code>, <code>title</code>, <code>name</code>, <code>role</code>, <code>is_active</code></p>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <select id="uploadUsersMode" class="aru-select text-xs">
                   <option value="upsert">เพิ่มใหม่ / อัปเดตตามอีเมล</option>
@@ -615,6 +638,7 @@
                 <thead>
                   <tr>
                     <th class="text-left">อีเมล (email)</th>
+                    <th class="text-left">คำนำหน้า (title)</th>
                     <th class="text-left">ชื่อ-นามสกุล (name)</th>
                     <th class="text-left">บทบาท (role)</th>
                     <th>สถานะ (is_active)</th>
@@ -622,7 +646,7 @@
                   </tr>
                 </thead>
                 <tbody id="usersManageTableBody">
-                  <tr><td colspan="5" class="text-center py-8 text-stone-500">ยังไม่มีรายชื่อผู้มีสิทธิ์ประเมินในระบบ</td></tr>
+                  <tr><td colspan="6" class="text-center py-8 text-stone-500">ยังไม่มีรายชื่อผู้มีสิทธิ์ประเมินในระบบ</td></tr>
                 </tbody>
               </table>
             </div>

@@ -11,9 +11,9 @@
 function doGet(e) {
   try {
     var cache = CacheService.getScriptCache();
-    if (cache.get('SHEETS_READY_USERS_V1') !== '1') {
+    if (cache.get('SHEETS_READY_USERS_V2') !== '1') {
       ensureSheetsExist();
-      cache.put('SHEETS_READY_USERS_V1', '1', 21600);
+      cache.put('SHEETS_READY_USERS_V2', '1', 21600);
     }
   } catch (initErr) {
     Logger.log('ตรวจสอบชีตเบื้องต้นไม่สำเร็จ: ' + initErr.message);

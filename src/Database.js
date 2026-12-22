@@ -19,6 +19,7 @@ var SHEET_NAMES = {
 
 var USER_HEADERS = [
   'email',
+  'title',
   'name',
   'role',
   'is_active'
@@ -679,6 +680,67 @@ function migrateStudentsSheetIfNeeded_(studentSheet) {
 }
 
 /**
+ * อัปเกรดโครงสร้างชีต Users เดิม (4 คอลัมน์: email, name, role, is_active)
+ * ให้เป็นรูปแบบ 5 คอลัมน์ (email, title, name, role, is_active) โดยคงข้อมูลเดิมทั้งหมด
+ */
+function migrateUsersSheetIfNeeded_(usersSheet) {
+  if (!usersSheet) return;
+  var lastRow = usersSheet.getLastRow();
+  if (lastRow === 0) {
+    usersSheet.getRange(1, 1, 1, USER_HEADERS.length).setValues([USER_HEADERS]);
+    styleHeaderRow_(usersSheet, USER_HEADERS.length);
+    usersSheet.setFrozenRows(1);
+    usersSheet.getRange('A:D').setNumberFormat('@');
+    return;
+  }
+
+  var lastCol = usersSheet.getLastColumn();
+  var headers = usersSheet.getRange(1, 1, 1, Math.max(lastCol, 5)).getDisplayValues()[0].map(function (h) {
+    return String(h || '').trim().toLowerCase();
+  });
+
+  // หากยังเป็นโครงสร้างเดิม (คอลัมน์ที่ 2 คือ name และยังไม่มีคอลัมน์ title)
+  if (headers[1] === 'name' && headers.indexOf('title') === -1) {
+    var migrated = [];
+    if (lastRow >= 2) {
+      var oldData = usersSheet.getRange(2, 1, lastRow - 1, Math.min(lastCol, 4)).getDisplayValues();
+      for (var i = 0; i < oldData.length; i++) {
+        var r = oldData[i];
+        var email = normalizeEmail(r[0]);
+        var name = String(r[1] || '').trim();
+        var role = String(r[2] || '').trim();
+        var active = parseIsActive(r[3]);
+        if (!email && !name) continue;
+        migrated.push([email, '', name, role, active]);
+      }
+    }
+
+    usersSheet.clearContents();
+    usersSheet.getRange(1, 1, 1, USER_HEADERS.length).setValues([USER_HEADERS]);
+    styleHeaderRow_(usersSheet, USER_HEADERS.length);
+    usersSheet.setFrozenRows(1);
+    usersSheet.getRange('A:D').setNumberFormat('@');
+    usersSheet.setColumnWidth(1, 250);
+    usersSheet.setColumnWidth(2, 130);
+    usersSheet.setColumnWidth(3, 220);
+    usersSheet.setColumnWidth(4, 210);
+    usersSheet.setColumnWidth(5, 110);
+
+    if (migrated.length > 0) {
+      usersSheet.getRange(2, 1, migrated.length, 4).setNumberFormat('@');
+      usersSheet.getRange(2, 1, migrated.length, USER_HEADERS.length).setValues(migrated);
+    }
+  } else if (headers[1] !== 'title') {
+    if (lastRow <= 1) {
+      usersSheet.getRange(1, 1, 1, USER_HEADERS.length).setValues([USER_HEADERS]);
+      styleHeaderRow_(usersSheet, USER_HEADERS.length);
+      usersSheet.setFrozenRows(1);
+      usersSheet.getRange('A:D').setNumberFormat('@');
+    }
+  }
+}
+
+/**
  * ตรวจสอบและสร้างชีตทั้งหมดพร้อมหัวตารางหากยังไม่มี
  * แยกชีตผลการประเมินออกเป็น 3 ชีตตามประเภทผู้ประเมิน
  */
@@ -704,23 +766,21 @@ function ensureSheetsExist() {
     ensureEvaluationSheet_(ss, EVALUATOR_TYPES[t]);
   }
 
-  // 3. Users Sheet (รายชื่อผู้มีสิทธิ์ประเมินสำหรับยืนยันตัวตน Email OTP: email, name, role, is_active)
+  // 3. Users Sheet (รายชื่อผู้มีสิทธิ์ประเมินสำหรับยืนยันตัวตน Email OTP: email, title, name, role, is_active)
   var usersSheet = ss.getSheetByName(SHEET_NAMES.USERS);
   if (!usersSheet) {
     usersSheet = ss.insertSheet(SHEET_NAMES.USERS);
     usersSheet.getRange(1, 1, 1, USER_HEADERS.length).setValues([USER_HEADERS]);
     styleHeaderRow_(usersSheet, USER_HEADERS.length);
     usersSheet.setFrozenRows(1);
-    usersSheet.getRange('A:C').setNumberFormat('@');
-    usersSheet.setColumnWidth(1, 260);
-    usersSheet.setColumnWidth(2, 240);
+    usersSheet.getRange('A:D').setNumberFormat('@');
+    usersSheet.setColumnWidth(1, 250);
+    usersSheet.setColumnWidth(2, 130);
     usersSheet.setColumnWidth(3, 220);
-    usersSheet.setColumnWidth(4, 110);
-  } else if (usersSheet.getLastRow() === 0) {
-    usersSheet.getRange(1, 1, 1, USER_HEADERS.length).setValues([USER_HEADERS]);
-    styleHeaderRow_(usersSheet, USER_HEADERS.length);
-    usersSheet.setFrozenRows(1);
-    usersSheet.getRange('A:C').setNumberFormat('@');
+    usersSheet.setColumnWidth(4, 210);
+    usersSheet.setColumnWidth(5, 110);
+  } else {
+    migrateUsersSheetIfNeeded_(usersSheet);
   }
 
   // 4. Config Sheet
@@ -829,7 +889,7 @@ function parseAllowedRoles(roleVal) {
 }
 
 /**
- * อ่านข้อมูลผู้มีสิทธิ์ประเมินทั้งหมดจากชีต Users (email, name, role, is_active)
+ * อ่านข้อมูลผู้มีสิทธิ์ประเมินทั้งหมดจากชีต Users (email, title, name, role, is_active)
  */
 function readAllUsers_() {
   var ss = ensureSheetsExist();
@@ -844,13 +904,16 @@ function readAllUsers_() {
     var row = values[i];
     var email = normalizeEmail(row[0]);
     if (!email) continue;
-    var name = String(row[1] || '').trim();
-    var role = String(row[2] || '').trim();
-    var active = parseIsActive(row[3]);
+    var title = String(row[1] || '').trim();
+    var name = String(row[2] || '').trim();
+    var role = String(row[3] || '').trim();
+    var active = parseIsActive(row[4]);
     list.push({
       rowNumber: i + 2,
       email: email,
+      title: title,
       name: name,
+      display_name: ((title ? title + ' ' : '') + name).trim() || email,
       role: role,
       allowed_roles: parseAllowedRoles(role),
       is_active: active
