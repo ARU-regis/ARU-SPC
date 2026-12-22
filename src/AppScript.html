@@ -159,6 +159,7 @@
     otpCooldownUntil: 0,
     otpTimerInterval: null,
     aruRegEmail: '',
+    aruRegToken: '',
     aruRegExpiresAt: 0,
     aruRegCooldownUntil: 0,
     aruRegTimerInterval: null,
@@ -2917,13 +2918,21 @@
   function resetAruRegisterStep() {
     stopAruRegTimers();
     showAruGateError('');
+    AppState.aruRegToken = '';
     const reqForm = document.getElementById('aruRegOtpReqForm');
+    const verForm = document.getElementById('aruRegVerifyOtpForm');
     const compForm = document.getElementById('aruRegCompleteForm');
     if (reqForm) reqForm.classList.remove('hidden');
+    if (verForm) {
+      verForm.classList.add('hidden');
+      verForm.reset();
+    }
     if (compForm) {
       compForm.classList.add('hidden');
       compForm.reset();
     }
+    const nidCounter = document.getElementById('aruRegNidCounter');
+    if (nidCounter) nidCounter.textContent = '0/13';
     onAruRegTitleChange();
   }
 
@@ -2993,37 +3002,21 @@
       }
 
       AppState.aruRegEmail = res.email || email;
+      AppState.aruRegToken = '';
       AppState.aruRegExpiresAt = res.expiresAt || (Date.now() + 300000);
       AppState.aruRegCooldownUntil = Date.now() + ((res.cooldownSec || 60) * 1000);
 
       document.getElementById('aruRegMaskedEmail').textContent = res.maskedEmail || email;
       document.getElementById('aruRegRefCode').textContent = res.refCode || '-';
 
-      // เติมคำนำหน้าชื่อและชื่อ-นามสกุลจากตาราง Users ให้อัตโนมัติ
-      if (res.prefill) {
-        const titleSel = document.getElementById('aruRegTitleSelect');
-        const titleOther = document.getElementById('aruRegTitleOtherInput');
-        const nameInp = document.getElementById('aruRegNameInput');
-        const t = String(res.prefill.title || '').trim();
-        if (titleSel && t) {
-          const hasOpt = Array.from(titleSel.options).some(o => o.value === t && o.value !== '__OTHER__');
-          if (hasOpt) {
-            titleSel.value = t;
-            onAruRegTitleChange();
-          } else {
-            titleSel.value = '__OTHER__';
-            onAruRegTitleChange();
-            if (titleOther) titleOther.value = t;
-          }
-        }
-        if (nameInp && res.prefill.name) {
-          nameInp.value = res.prefill.name;
-        }
-      }
-
       document.getElementById('aruRegOtpReqForm').classList.add('hidden');
-      document.getElementById('aruRegCompleteForm').classList.remove('hidden');
-      document.getElementById('aruRegOtpInput').focus();
+      document.getElementById('aruRegCompleteForm').classList.add('hidden');
+      document.getElementById('aruRegVerifyOtpForm').classList.remove('hidden');
+      const otpInput = document.getElementById('aruRegOtpInput');
+      if (otpInput) {
+        otpInput.value = '';
+        otpInput.focus();
+      }
       startAruRegCountdowns();
     } catch (err) {
       setLoading(false);
@@ -3041,9 +3034,72 @@
     await handleRequestAruRegisterOtp({ preventDefault: () => {} });
   }
 
+  async function handleVerifyAruRegisterOtp(event) {
+    event.preventDefault();
+    const otpEl = document.getElementById('aruRegOtpInput');
+    const otp = String(otpEl ? otpEl.value : '').replace(/\D/g, '').trim();
+    if (otp.length !== 6) {
+      showAruGateError('กรุณากรอกรหัส OTP ตัวเลขให้ครบ 6 หลัก');
+      return;
+    }
+
+    showAruGateError('');
+    setLoading(true, 'กำลังยืนยันรหัส Email OTP...');
+    try {
+      const res = await runServer('verifyAruRegisterOtp', AppState.aruRegEmail, otp);
+      setLoading(false);
+
+      if (!res || !res.success) {
+        showAruGateError((res && res.message) || 'รหัส OTP ไม่ถูกต้อง');
+        if (otpEl) otpEl.select();
+        return;
+      }
+
+      stopAruRegTimers();
+      AppState.aruRegToken = res.regToken;
+
+      const verEmailEl = document.getElementById('aruRegVerifiedEmailText');
+      if (verEmailEl) verEmailEl.textContent = res.email || AppState.aruRegEmail;
+
+      // เติมคำนำหน้าชื่อและชื่อ-นามสกุลจากตาราง Users ให้อัตโนมัติ
+      if (res.prefill) {
+        const titleSel = document.getElementById('aruRegTitleSelect');
+        const titleOther = document.getElementById('aruRegTitleOtherInput');
+        const nameInp = document.getElementById('aruRegNameInput');
+        const t = String(res.prefill.title || '').trim();
+        if (titleSel) {
+          if (!t) {
+            titleSel.value = '';
+            onAruRegTitleChange();
+          } else {
+            const hasOpt = Array.from(titleSel.options).some(o => o.value === t && o.value !== '__OTHER__');
+            if (hasOpt) {
+              titleSel.value = t;
+              onAruRegTitleChange();
+            } else {
+              titleSel.value = '__OTHER__';
+              onAruRegTitleChange();
+              if (titleOther) titleOther.value = t;
+            }
+          }
+        }
+        if (nameInp && res.prefill.name) {
+          nameInp.value = res.prefill.name;
+        }
+      }
+
+      document.getElementById('aruRegVerifyOtpForm').classList.add('hidden');
+      document.getElementById('aruRegCompleteForm').classList.remove('hidden');
+      const nidInput = document.getElementById('aruRegNationalIdInput');
+      if (nidInput) nidInput.focus();
+    } catch (err) {
+      setLoading(false);
+      showAruGateError('เกิดข้อผิดพลาดในการตรวจสอบรหัส OTP: ' + err.message);
+    }
+  }
+
   async function handleCompleteAruRegistration(event) {
     event.preventDefault();
-    const otp = String(document.getElementById('aruRegOtpInput').value || '').replace(/\D/g, '');
     const nid = String(document.getElementById('aruRegNationalIdInput').value || '').replace(/\D/g, '');
     const pw = document.getElementById('aruRegPasswordInput').value;
     const pwConfirm = document.getElementById('aruRegPasswordConfirmInput').value;
@@ -3053,8 +3109,9 @@
       : titleSelVal.trim();
     const name = document.getElementById('aruRegNameInput').value.trim();
 
-    if (otp.length !== 6) {
-      showAruGateError('กรุณากรอกรหัส OTP ตัวเลขให้ครบ 6 หลัก');
+    if (!AppState.aruRegToken) {
+      showAruGateError('กรุณายืนยันรหัส Email OTP ก่อนกรอกข้อมูลลงทะเบียน');
+      resetAruRegisterStep();
       return;
     }
     if (nid.length !== 13) {
@@ -3071,11 +3128,11 @@
     }
 
     showAruGateError('');
-    setLoading(true, 'กำลังยืนยัน Email OTP และสร้างบัญชี UserARU...');
+    setLoading(true, 'กำลังบันทึกและสร้างบัญชี UserARU...');
     try {
       const res = await runServer('completeAruRegistration', {
         email: AppState.aruRegEmail,
-        otp: otp,
+        reg_token: AppState.aruRegToken,
         national_id: nid,
         password: pw,
         title: title,
@@ -3085,6 +3142,9 @@
 
       if (!res || !res.success) {
         showAruGateError((res && res.message) || 'ลงทะเบียนไม่สำเร็จ');
+        if (res && res.expired) {
+          resetAruRegisterStep();
+        }
         return;
       }
 

@@ -110,10 +110,10 @@
           </button>
         </form>
 
-        <!-- ขั้นตอน 2.2: ยืนยัน OTP + กำหนดเลขบัตรประชาชน (User) + รหัสผ่าน -->
-        <form id="aruRegCompleteForm" onsubmit="handleCompleteAruRegistration(event)" class="hidden space-y-3.5">
-          <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-300 text-xs text-emerald-950 space-y-1">
-            <div class="font-bold">ส่งรหัส OTP ไปยังอีเมล <span id="aruRegMaskedEmail" class="text-red-900">-</span> แล้ว</div>
+        <!-- ขั้นตอน 2.2: กรอกและยืนยันรหัส OTP 6 หลักก่อน -->
+        <form id="aruRegVerifyOtpForm" onsubmit="handleVerifyAruRegisterOtp(event)" class="hidden space-y-4">
+          <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 space-y-1">
+            <div class="font-bold text-red-950">ส่งรหัส OTP ไปยังอีเมล <span id="aruRegMaskedEmail" class="text-red-900">-</span> แล้ว</div>
             <div class="flex flex-wrap items-center justify-between gap-2">
               <span>รหัสอ้างอิง (Ref): <strong id="aruRegRefCode" class="px-2 py-0.5 rounded bg-yellow-300 text-red-950 font-mono">-</strong></span>
               <span>หมดอายุใน: <strong id="aruRegCountdown" class="font-mono text-red-800">05:00</strong></span>
@@ -121,16 +121,46 @@
           </div>
 
           <div>
-            <label class="aru-label text-sm" for="aruRegOtpInput">รหัส OTP 6 หลักที่ได้รับทางอีเมล <span class="req-star">*</span></label>
+            <label class="aru-label text-sm" for="aruRegOtpInput">กรอกรหัส OTP 6 หลักที่ได้รับทางอีเมล <span class="req-star">*</span></label>
             <input
               type="text"
               id="aruRegOtpInput"
-              class="aru-input text-center text-xl font-mono font-bold tracking-[0.45em]"
+              class="aru-input text-center text-2xl font-mono font-bold tracking-[0.45em] py-3"
               placeholder="000000"
               maxlength="6"
               inputmode="numeric"
+              autocomplete="one-time-code"
               required
             />
+          </div>
+
+          <button
+            type="submit"
+            class="w-full py-3 rounded-xl aru-badge-gold hover:brightness-105 font-heading font-bold text-base shadow-md border-2 border-red-900/20 transition cursor-pointer"
+          >
+            ยืนยันรหัส OTP เพื่อกรอกข้อมูลลงทะเบียน
+          </button>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-amber-200/80 text-xs">
+            <button type="button" id="btnAruRegResendOtp" onclick="handleResendAruRegisterOtp()" class="text-red-800 hover:underline font-semibold disabled:text-stone-400 cursor-pointer">
+              ขอรหัส OTP ใหม่
+            </button>
+            <button type="button" onclick="resetAruRegisterStep()" class="text-stone-600 hover:underline cursor-pointer">
+              เปลี่ยนอีเมล
+            </button>
+          </div>
+        </form>
+
+        <!-- ขั้นตอน 2.3: กรอกข้อมูลอื่นๆ ต่อ (แสดงหลังยืนยัน OTP สำเร็จแล้วเท่านั้น) -->
+        <form id="aruRegCompleteForm" onsubmit="handleCompleteAruRegistration(event)" class="hidden space-y-3.5 fade-in">
+          <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-300 text-xs text-emerald-950 flex items-center gap-2.5">
+            <svg class="w-5 h-5 text-emerald-700 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+            </svg>
+            <div>
+              <div class="font-bold">ยืนยัน Email OTP เรียบร้อยแล้ว</div>
+              <div>อีเมล: <strong id="aruRegVerifiedEmailText" class="text-emerald-900">-</strong></div>
+            </div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
@@ -193,17 +223,14 @@
 
           <button
             type="submit"
-            class="w-full py-3 rounded-xl aru-badge-gold hover:brightness-105 font-heading font-bold text-base shadow-md border-2 border-red-900/20 transition cursor-pointer"
+            class="w-full py-3 rounded-xl aru-btn-crimson font-heading font-bold text-base shadow-md border-b-2 border-yellow-400 transition cursor-pointer"
           >
-            ยืนยัน OTP และลงทะเบียนเข้าใช้งาน
+            บันทึกและสร้างบัญชีเข้าใช้งาน
           </button>
 
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-amber-200/80 text-xs">
-            <button type="button" id="btnAruRegResendOtp" onclick="handleResendAruRegisterOtp()" class="text-red-800 hover:underline font-semibold disabled:text-stone-400 cursor-pointer">
-              ขอรหัส OTP ใหม่
-            </button>
-            <button type="button" onclick="resetAruRegisterStep()" class="text-stone-600 hover:underline cursor-pointer">
-              เปลี่ยนอีเมล
+          <div class="text-center pt-1">
+            <button type="button" onclick="resetAruRegisterStep()" class="text-xs text-stone-600 hover:underline cursor-pointer">
+              ยกเลิกและเริ่มลงทะเบียนใหม่
             </button>
           </div>
         </form>

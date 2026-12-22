@@ -541,7 +541,69 @@ function requestAruRegisterOtp(emailInput) {
 }
 
 /**
- * ยืนยัน Email OTP และลงทะเบียนบัญชี UserARU (กำหนดเลขบัตรประชาชน 13 หลักเป็น Username + ตั้ง Password)
+ * ขั้นตอนที่ 2 ของการลงทะเบียน UserARU: ยืนยันรหัส Email OTP 6 หลักก่อนกรอกข้อมูลอื่นๆ
+ * เมื่อผ่านแล้วจะออกโทเคนลงทะเบียนชั่วคราว (regToken อายุ 15 นาที ใช้ได้ครั้งเดียว)
+ */
+function verifyAruRegisterOtp(emailInput, otpInput) {
+  try {
+    var email = normalizeEmail(emailInput);
+    if (!isValidEmailFormat(email)) {
+      return { success: false, message: 'รูปแบบอีเมลไม่ถูกต้อง' };
+    }
+
+    var otpCheck = verifyAndConsumeOtp_(email, otpInput, 'ARU_REG');
+    if (!otpCheck.ok) {
+      return { success: false, expired: Boolean(otpCheck.expired), message: otpCheck.message };
+    }
+
+    if (findUserAruByEmail_(email)) {
+      return {
+        success: false,
+        alreadyRegistered: true,
+        message: 'อีเมลนี้ลงทะเบียนสร้างบัญชี UserARU เรียบร้อยแล้ว กรุณาเข้าสู่ระบบแทน'
+      };
+    }
+
+    var baseUser = findUserByEmail_(email);
+    if (!baseUser || !baseUser.is_active) {
+      return { success: false, message: 'ไม่พบสิทธิ์การใช้งานในตาราง Users หรือบัญชีถูกปิดใช้งานแล้ว' };
+    }
+
+    var aruRoles = filterAruSupervisorRoles(baseUser.role);
+    if (aruRoles.length === 0) {
+      return { success: false, message: 'บัญชีนี้ไม่มีสิทธิ์ประเมินในกลุ่มอาจารย์นิเทศก์วิชาชีพครูหรือวิชาเอก' };
+    }
+
+    var nowMs = new Date().getTime();
+    var regTtlSec = 900; // 15 นาทีสำหรับกรอกข้อมูลลงทะเบียนต่อ
+    var regToken = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '') + '_' + nowMs;
+    CacheService.getScriptCache().put('ARU_REG_TOKEN_' + regToken, JSON.stringify({
+      email: email,
+      expiresAt: nowMs + (regTtlSec * 1000)
+    }), regTtlSec);
+
+    return {
+      success: true,
+      regToken: regToken,
+      email: email,
+      maskedEmail: maskEmail(email),
+      prefill: {
+        title: baseUser.title || '',
+        name: baseUser.name || '',
+        role: aruRoles.join(', ')
+      },
+      message: 'ยืนยันรหัส Email OTP เรียบร้อยแล้ว กรุณากรอกข้อมูลเพื่อสร้างบัญชีเข้าใช้งาน'
+    };
+  } catch (err) {
+    return {
+      success: false,
+      message: 'เกิดข้อผิดพลาดในการตรวจสอบรหัส OTP: ' + err.message
+    };
+  }
+}
+
+/**
+ * ขั้นตอนที่ 3 ของการลงทะเบียน UserARU: บันทึกข้อมูล (กำหนดเลขบัตรประชาชน 13 หลักเป็น Username + ตั้ง Password)
  * ใช้งานได้เฉพาะการกรอกของ อาจารย์นิเทศก์วิชาชีพครู และ อาจารย์นิเทศก์วิชาเอก เท่านั้น
  */
 function completeAruRegistration(payload) {
@@ -552,15 +614,13 @@ function completeAruRegistration(payload) {
     }
 
     var email = normalizeEmail(payload.email);
+    var regToken = String(payload.reg_token || '').trim();
     var otpCode = String(payload.otp || '').replace(/\D/g, '').trim();
     var cleanId = normalizeNationalId(payload.national_id);
     var password = String(payload.password || '');
     var title = String(payload.title || '').trim();
     var name = String(payload.name || '').trim();
 
-    if (!isValidEmailFormat(email)) {
-      return { success: false, message: 'รูปแบบอีเมลไม่ถูกต้อง' };
-    }
     if (cleanId.length !== 13) {
       return { success: false, message: 'กรุณากรอกรหัสบัตรประจำตัวประชาชนให้ครบ 13 หลัก (ใช้เป็นชื่อผู้ใช้งานเท่านั้น)' };
     }
@@ -568,11 +628,42 @@ function completeAruRegistration(payload) {
       return { success: false, message: 'กรุณากำหนดรหัสผ่านอย่างน้อย 6 ตัวอักษร' };
     }
 
-    var otpCheck = verifyAndConsumeOtp_(email, otpCode, 'ARU_REG');
-    if (!otpCheck.ok) {
-      return { success: false, expired: Boolean(otpCheck.expired), message: otpCheck.message };
+    // ตรวจสอบสิทธิ์จาก reg_token ที่ได้หลังยืนยัน OTP (หรือรองรับ otp โดยตรง)
+    var cache = CacheService.getScriptCache();
+    var verifiedEmail = '';
+    if (regToken) {
+      var tokenKey = 'ARU_REG_TOKEN_' + regToken;
+      var rawTok = cache.get(tokenKey);
+      if (!rawTok) {
+        return { success: false, expired: true, message: 'เซสชันการยืนยัน OTP หมดอายุแล้ว กรุณาขอและยืนยันรหัส OTP ใหม่อีกครั้ง' };
+      }
+      var parsedTok;
+      try {
+        parsedTok = JSON.parse(rawTok);
+      } catch (e) {
+        cache.remove(tokenKey);
+        return { success: false, expired: true, message: 'โทเคนยืนยันตัวตนไม่ถูกต้อง กรุณาขอรหัส OTP ใหม่' };
+      }
+      if (!parsedTok || !parsedTok.email || new Date().getTime() >= parsedTok.expiresAt) {
+        cache.remove(tokenKey);
+        return { success: false, expired: true, message: 'เซสชันการยืนยัน OTP หมดอายุแล้ว กรุณาขอรหัส OTP ใหม่' };
+      }
+      if (email && normalizeEmail(parsedTok.email) !== email) {
+        return { success: false, message: 'อีเมลไม่ตรงกับรายการที่ยืนยัน OTP ไว้' };
+      }
+      verifiedEmail = normalizeEmail(parsedTok.email);
+    } else {
+      if (!isValidEmailFormat(email)) {
+        return { success: false, message: 'รูปแบบอีเมลไม่ถูกต้อง' };
+      }
+      var otpCheck = verifyAndConsumeOtp_(email, otpCode, 'ARU_REG');
+      if (!otpCheck.ok) {
+        return { success: false, expired: Boolean(otpCheck.expired), message: otpCheck.message };
+      }
+      verifiedEmail = email;
     }
 
+    email = verifiedEmail;
     lock.waitLock(15000);
 
     var baseUser = findUserByEmail_(email);
@@ -590,6 +681,11 @@ function completeAruRegistration(payload) {
     }
     if (findUserAruByNationalId_(cleanId)) {
       return { success: false, message: 'รหัสบัตรประจำตัวประชาชนนี้ถูกลงทะเบียนเป็นชื่อผู้ใช้งานแล้ว กรุณาเข้าสู่ระบบแทน' };
+    }
+
+    // ลบ reg_token ทิ้งเมื่อบันทึกสำเร็จ (Single-Use)
+    if (regToken) {
+      cache.remove('ARU_REG_TOKEN_' + regToken);
     }
 
     var finalTitle = title || baseUser.title || '';
