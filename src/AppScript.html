@@ -136,6 +136,7 @@
   // =========================================================================
   const ADMIN_SESSION_MAX_MS = 30 * 60 * 1000; // 30 นาที
   const EVAL_SESSION_MAX_MS = 60 * 60 * 1000; // 60 นาที
+  const ADMIN_TABLE_PAGE_SIZE = 20; // แสดงหน้าละ 20 รายการ
 
   let _savedEvalUser = null;
   try {
@@ -171,6 +172,8 @@
     adminWarnedTwoMin: false,
     revealFullNationalId: false,
     adminData: null,
+    reportPage: 1,
+    summaryPage: 1,
     pendingUploadRows: [],
     pendingUploadUsers: [],
     pendingUploadUsersAru: []
@@ -1037,12 +1040,21 @@
   // =========================================================================
   function clearSensitiveAdminDom() {
     AppState.adminData = null;
+    AppState.reportPage = 1;
+    AppState.summaryPage = 1;
     AppState.revealFullNationalId = false;
     updateNationalIdToggleBtnUi();
     const tbodyIds = ['evalsTableBody', 'studentSummaryTableBody', 'studentsManageTableBody', 'reportTableBody', 'usersManageTableBody', 'usersAruManageTableBody'];
     tbodyIds.forEach(id => {
       const el = document.getElementById(id);
       if (el) el.innerHTML = '';
+    });
+    ['reportPaginationBar', 'summaryPaginationBar'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.innerHTML = '';
+        el.classList.add('hidden');
+      }
     });
     const modal = document.getElementById('evalDetailModal');
     if (modal) modal.classList.add('hidden');
@@ -1301,6 +1313,8 @@
       }
 
       AppState.adminData = res;
+      AppState.reportPage = 1;
+      AppState.summaryPage = 1;
       renderSecurityStatus(res.securityStats);
       renderAdminFilters(res.filters, filters);
       renderAdminKPIs(res.summary, res.spreadsheetInfo);
@@ -1408,23 +1422,104 @@
     `).join('');
   }
 
+  function renderPaginationBar(containerId, totalItems, currentPage, pageSize, onPageFnName) {
+    const bar = document.getElementById(containerId);
+    if (!bar) return;
+
+    if (!totalItems || totalItems <= 0) {
+      bar.innerHTML = '';
+      bar.classList.add('hidden');
+      return;
+    }
+
+    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+    const safePage = Math.min(Math.max(1, currentPage), totalPages);
+    const startNum = (safePage - 1) * pageSize + 1;
+    const endNum = Math.min(totalItems, safePage * pageSize);
+
+    // คำนวณเลขหน้าที่จะแสดง (สูงสุด 5 ปุ่มรอบหน้าปัจจุบัน)
+    const pages = [];
+    const maxButtons = 5;
+    let startPage = Math.max(1, safePage - Math.floor(maxButtons / 2));
+    let endPage = Math.min(totalPages, startPage + maxButtons - 1);
+    if (endPage - startPage + 1 < maxButtons) {
+      startPage = Math.max(1, endPage - maxButtons + 1);
+    }
+
+    if (startPage > 1) {
+      pages.push(1);
+      if (startPage > 2) pages.push('...');
+    }
+    for (let p = startPage; p <= endPage; p++) {
+      pages.push(p);
+    }
+    if (endPage < totalPages) {
+      if (endPage < totalPages - 1) pages.push('...');
+      pages.push(totalPages);
+    }
+
+    const btnBase = 'px-3 py-1.5 rounded-lg text-xs font-heading font-semibold border transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed';
+    const pageButtonsHtml = pages.map(p => {
+      if (p === '...') {
+        return '<span class="px-2 py-1 text-xs text-stone-400 select-none">…</span>';
+      }
+      if (p === safePage) {
+        return `<button type="button" class="${btnBase} bg-red-800 text-yellow-200 border-red-900 shadow-xs" aria-current="page">${p}</button>`;
+      }
+      return `<button type="button" onclick="${onPageFnName}(${p})" class="${btnBase} bg-white hover:bg-amber-50 text-stone-700 border-amber-200">${p}</button>`;
+    }).join('');
+
+    bar.innerHTML = `
+      <div class="text-xs text-stone-600 font-medium">
+        แสดงลำดับที่ <strong class="text-red-900">${startNum.toLocaleString()}–${endNum.toLocaleString()}</strong> จากทั้งหมด <strong class="text-stone-900">${totalItems.toLocaleString()}</strong> รายการ (หน้าละ ${pageSize} รายการ | หน้า ${safePage}/${totalPages})
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button type="button" onclick="${onPageFnName}(1)" ${safePage <= 1 ? 'disabled' : ''} class="${btnBase} bg-white hover:bg-amber-50 text-stone-700 border-amber-200">« หน้าแรก</button>
+        <button type="button" onclick="${onPageFnName}(${safePage - 1})" ${safePage <= 1 ? 'disabled' : ''} class="${btnBase} bg-white hover:bg-amber-50 text-stone-700 border-amber-200">‹ ก่อนหน้า</button>
+        ${pageButtonsHtml}
+        <button type="button" onclick="${onPageFnName}(${safePage + 1})" ${safePage >= totalPages ? 'disabled' : ''} class="${btnBase} bg-white hover:bg-amber-50 text-stone-700 border-amber-200">ถัดไป ›</button>
+        <button type="button" onclick="${onPageFnName}(${totalPages})" ${safePage >= totalPages ? 'disabled' : ''} class="${btnBase} bg-white hover:bg-amber-50 text-stone-700 border-amber-200">หน้าสุดท้าย »</button>
+      </div>
+    `;
+    bar.classList.remove('hidden');
+  }
+
+  function changeSummaryPage(pageNum) {
+    AppState.summaryPage = Math.max(1, Number(pageNum) || 1);
+    const list = (AppState.adminData && AppState.adminData.studentSummaries) || [];
+    renderStudentSummaryTable(list);
+  }
+
+  function changeReportPage(pageNum) {
+    AppState.reportPage = Math.max(1, Number(pageNum) || 1);
+    const rows = (AppState.adminData && AppState.adminData.reportRows) || [];
+    renderReportTable(rows);
+  }
+
   function renderStudentSummaryTable(list) {
     const tbody = document.getElementById('studentSummaryTableBody');
     if (!list || list.length === 0) {
       tbody.innerHTML = '<tr><td colspan="20" class="text-center py-10 text-stone-500">ไม่พบข้อมูลนักศึกษาตามเงื่อนไขที่เลือก</td></tr>';
+      renderPaginationBar('summaryPaginationBar', 0, 1, ADMIN_TABLE_PAGE_SIZE, 'changeSummaryPage');
       return;
     }
 
+    const totalPages = Math.max(1, Math.ceil(list.length / ADMIN_TABLE_PAGE_SIZE));
+    if (AppState.summaryPage > totalPages) AppState.summaryPage = totalPages;
+    if (AppState.summaryPage < 1) AppState.summaryPage = 1;
+    const startIdx = (AppState.summaryPage - 1) * ADMIN_TABLE_PAGE_SIZE;
+    const pageItems = list.slice(startIdx, startIdx + ADMIN_TABLE_PAGE_SIZE);
+
     const fmt = v => (v === null || v === undefined) ? '<span class="text-stone-300">-</span>' : v;
 
-    tbody.innerHTML = list.map((st, idx) => {
+    tbody.innerHTML = pageItems.map((st, idx) => {
       const badge = st.eval_count > 0
         ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-semibold">ประเมินแล้ว (${st.eval_count})</span>`
         : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-semibold">ยังไม่ประเมิน</span>`;
 
       return `
         <tr>
-          <td class="text-center text-stone-500">${idx + 1}</td>
+          <td class="text-center text-stone-500">${startIdx + idx + 1}</td>
           <td>${escapeHtml(st.academic_year)}</td>
           <td class="font-semibold text-red-900">${escapeHtml(st.student_id)}</td>
           <td class="text-stone-700 font-mono text-xs">${escapeHtml(getAdminDisplayNationalId(st.national_id, st.masked_national_id))}</td>
@@ -1447,6 +1542,7 @@
         </tr>
       `;
     }).join('');
+    renderPaginationBar('summaryPaginationBar', list.length, AppState.summaryPage, ADMIN_TABLE_PAGE_SIZE, 'changeSummaryPage');
   }
 
   function renderStudentsManageTable(list) {
@@ -1923,8 +2019,15 @@
     if (!tbody) return;
     if (!rows || rows.length === 0) {
       tbody.innerHTML = '<tr><td colspan="33" class="text-center py-10 text-slate-400">ไม่พบข้อมูลนักศึกษาตามเงื่อนไขที่เลือก</td></tr>';
+      renderPaginationBar('reportPaginationBar', 0, 1, ADMIN_TABLE_PAGE_SIZE, 'changeReportPage');
       return;
     }
+
+    const totalPages = Math.max(1, Math.ceil(rows.length / ADMIN_TABLE_PAGE_SIZE));
+    if (AppState.reportPage > totalPages) AppState.reportPage = totalPages;
+    if (AppState.reportPage < 1) AppState.reportPage = 1;
+    const startIdx = (AppState.reportPage - 1) * ADMIN_TABLE_PAGE_SIZE;
+    const pageRows = rows.slice(startIdx, startIdx + ADMIN_TABLE_PAGE_SIZE);
 
     const fmtScore = (block, field) => {
       if (!block || block[field] === null || block[field] === undefined) {
@@ -1944,9 +2047,9 @@
       <td class="text-center font-semibold ${bgClass} ${rightBorderClass}">${fmtScore(block, 'sum_2_5')}</td>
     `;
 
-    tbody.innerHTML = rows.map((r, idx) => `
+    tbody.innerHTML = pageRows.map((r, idx) => `
       <tr>
-        <td class="text-center text-stone-500 border-r border-amber-200">${idx + 1}</td>
+        <td class="text-center text-stone-500 border-r border-amber-200">${startIdx + idx + 1}</td>
         <td class="text-stone-800 font-mono text-xs border-r border-amber-200">${escapeHtml(getAdminDisplayNationalId(r.national_id, r.masked_national_id))}</td>
         <td class="font-semibold text-stone-900 border-r border-amber-200">${escapeHtml(r.display_name)}</td>
         <td class="border-r border-amber-200">${escapeHtml(r.major)}</td>
@@ -1960,6 +2063,7 @@
         ${scoreCells(r.mentor, 'bg-yellow-50/45', '')}
       </tr>
     `).join('');
+    renderPaginationBar('reportPaginationBar', rows.length, AppState.reportPage, ADMIN_TABLE_PAGE_SIZE, 'changeReportPage');
   }
 
   function exportReportToExcel() {
