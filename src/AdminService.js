@@ -810,7 +810,8 @@ function saveUserRecord(token, userObj) {
     if (!name) {
       return { success: false, message: 'กรุณากรอกชื่อ-นามสกุลผู้มีสิทธิ์ประเมิน' };
     }
-    var role = String(userObj.role || '').trim() || 'ทั้งหมด';
+    // ล็อกบทบาทในตาราง Users เป็น "ครูพี่เลี้ยง" โดยอัตโนมัติ
+    var role = 'ครูพี่เลี้ยง';
     var isActive = parseIsActive(userObj.is_active === undefined ? true : userObj.is_active);
 
     var ss = ensureSheetsExist();
@@ -891,7 +892,7 @@ function uploadUsersBatch(token, records, mode) {
       }
       var title = String(r.title || '').trim();
       var name = String(r.name || '').trim() || email;
-      var role = String(r.role || '').trim() || 'ทั้งหมด';
+      var role = 'ครูพี่เลี้ยง';
       var active = r.is_active === '' || r.is_active === undefined || r.is_active === null
         ? true
         : parseIsActive(r.is_active);

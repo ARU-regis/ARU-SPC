@@ -535,17 +535,17 @@
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <!-- ซ้าย: เพิ่ม/แก้ไขรายคน + อัพโหลดไฟล์ Users -->
           <div class="lg:col-span-5 space-y-5">
-            <!-- ฟอร์มเพิ่ม/แก้ไขผู้มีสิทธิ์ประเมิน -->
+            <!-- ฟอร์มเพิ่ม/แก้ไขรายชื่อครูพี่เลี้ยง -->
             <div class="p-5 rounded-2xl bg-amber-50/60 border border-amber-200">
-              <h3 class="font-heading font-bold text-stone-900 text-base mb-1">เพิ่ม / แก้ไขผู้มีสิทธิ์ประเมิน (Email OTP)</h3>
-              <p class="text-xs text-stone-600 mb-4">รองรับทุกอีเมล (Gmail, Hotmail, อีเมลโรงเรียน หรือ @aru.ac.th) เฉพาะผู้ที่มีอีเมลในตาราง Users และเปิดสถานะใช้งาน (is_active = TRUE) จึงจะขอรหัส OTP เข้าประเมินได้</p>
+              <h3 class="font-heading font-bold text-stone-900 text-base mb-1">เพิ่ม / แก้ไขรายชื่อครูพี่เลี้ยง (Email OTP)</h3>
+              <p class="text-xs text-stone-600 mb-4">รองรับทุกอีเมล (Gmail, Hotmail, อีเมลโรงเรียน หรือ @aru.ac.th) โดยระบบจะกำหนดบทบาทเป็น <strong>ครูพี่เลี้ยง</strong> ให้อัตโนมัติ</p>
               <form id="adminUserForm" onsubmit="handleSaveUserRecord(event)" class="space-y-3">
                 <div>
-                  <label class="aru-label text-xs" for="userEmailInput">อีเมล (email) <span class="req-star">*</span></label>
+                  <label class="aru-label text-xs" for="userEmailInput">อีเมล <span class="req-star">*</span></label>
                   <input type="email" id="userEmailInput" class="aru-input text-sm" placeholder="เช่น teacher@gmail.com หรือ somchai@aru.ac.th" required />
                 </div>
                 <div>
-                  <label class="aru-label text-xs" for="userTitleInput">คำนำหน้าชื่อ (title)</label>
+                  <label class="aru-label text-xs" for="userTitleInput">คำนำหน้าชื่อ</label>
                   <select id="userTitleInput" onchange="onAdminUserTitleChange()" class="aru-select text-sm">
                     <option value="">-- เลือกคำนำหน้าชื่อ --</option>
                     <option value="นาย">นาย</option>
@@ -568,25 +568,16 @@
                   </div>
                 </div>
                 <div>
-                  <label class="aru-label text-xs" for="userNameInput">ชื่อ-นามสกุล (name) <span class="req-star">*</span></label>
+                  <label class="aru-label text-xs" for="userNameInput">ชื่อ-นามสกุล <span class="req-star">*</span></label>
                   <input type="text" id="userNameInput" class="aru-input text-sm" placeholder="สมชาย ใจดี" required />
-                </div>
-                <div>
-                  <label class="aru-label text-xs" for="userRoleInput">บทบาท / สิทธิ์ประเภทผู้ประเมิน (role)</label>
-                  <select id="userRoleInput" class="aru-select text-sm">
-                    <option value="ทั้งหมด">ทั้งหมด (ประเมินได้ทุกประเภท)</option>
-                    <option value="อาจารย์นิเทศก์วิชาชีพครู">อาจารย์นิเทศก์วิชาชีพครู</option>
-                    <option value="อาจารย์นิเทศก์วิชาเอก">อาจารย์นิเทศก์วิชาเอก</option>
-                    <option value="ครูพี่เลี้ยง">ครูพี่เลี้ยง</option>
-                  </select>
                 </div>
                 <label class="flex items-center gap-2.5 text-sm font-medium text-stone-800 cursor-pointer pt-1">
                   <input type="checkbox" id="userIsActiveInput" class="w-4 h-4 accent-emerald-700" checked />
-                  <span>เปิดใช้งานสิทธิ์ (is_active = TRUE)</span>
+                  <span>เปิดใช้งานสิทธิ์</span>
                 </label>
                 <div class="flex gap-2 pt-1">
                   <button type="submit" class="flex-1 py-2.5 rounded-xl aru-btn-crimson font-heading font-semibold text-sm shadow-xs cursor-pointer">
-                    บันทึกผู้มีสิทธิ์ประเมิน
+                    บันทึกรายชื่อครูพี่เลี้ยง
                   </button>
                   <button type="button" onclick="resetAdminUserForm()" class="px-4 py-2.5 rounded-xl bg-white border border-stone-300 text-stone-700 text-sm font-semibold cursor-pointer">
                     ล้างฟอร์ม
@@ -640,11 +631,11 @@
               <table class="aru-table">
                 <thead>
                   <tr>
-                    <th class="text-left">อีเมล (email)</th>
-                    <th class="text-left">คำนำหน้า (title)</th>
-                    <th class="text-left">ชื่อ-นามสกุล (name)</th>
-                    <th class="text-left">บทบาท (role)</th>
-                    <th>สถานะ (is_active)</th>
+                    <th class="text-left">อีเมล</th>
+                    <th class="text-left">คำนำหน้า</th>
+                    <th class="text-left">ชื่อ-นามสกุล</th>
+                    <th class="text-left">บทบาท</th>
+                    <th>สถานะ</th>
                     <th>จัดการ</th>
                   </tr>
                 </thead>
@@ -674,13 +665,13 @@
                 <input type="hidden" id="aruAdminEditingEmail" value="" />
 
                 <div>
-                  <label class="aru-label text-xs" for="aruAdminEmailInput">อีเมล (email) <span class="req-star">*</span></label>
+                  <label class="aru-label text-xs" for="aruAdminEmailInput">อีเมล <span class="req-star">*</span></label>
                   <input type="email" id="aruAdminEmailInput" class="aru-input text-sm" placeholder="เช่น teacher@gmail.com หรือ somchai@aru.ac.th" required />
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
                   <div class="sm:col-span-5">
-                    <label class="aru-label text-xs" for="aruAdminTitleInput">คำนำหน้าชื่อ (title)</label>
+                    <label class="aru-label text-xs" for="aruAdminTitleInput">คำนำหน้าชื่อ</label>
                     <select id="aruAdminTitleInput" onchange="onAdminUserAruTitleChange()" class="aru-select text-sm">
                       <option value="">-- เลือก --</option>
                       <option value="นาย">นาย</option>
@@ -703,13 +694,13 @@
                     </div>
                   </div>
                   <div class="sm:col-span-7">
-                    <label class="aru-label text-xs" for="aruAdminNameInput">ชื่อ-นามสกุล (name) <span class="req-star">*</span></label>
+                    <label class="aru-label text-xs" for="aruAdminNameInput">ชื่อ-นามสกุล <span class="req-star">*</span></label>
                     <input type="text" id="aruAdminNameInput" class="aru-input text-sm" placeholder="สมชาย ใจดี" required />
                   </div>
                 </div>
 
                 <div>
-                  <label class="aru-label text-xs" for="aruAdminRoleInput">สิทธิ์ประเภทผู้ประเมิน (role)</label>
+                  <label class="aru-label text-xs" for="aruAdminRoleInput">สิทธิ์ประเภทผู้ประเมิน</label>
                   <select id="aruAdminRoleInput" class="aru-select text-sm">
                     <option value="อาจารย์นิเทศก์วิชาชีพครู, อาจารย์นิเทศก์วิชาเอก">อาจารย์นิเทศก์วิชาชีพครู และ อาจารย์นิเทศก์วิชาเอก</option>
                     <option value="อาจารย์นิเทศก์วิชาชีพครู">อาจารย์นิเทศก์วิชาชีพครู เท่านั้น</option>
@@ -719,7 +710,7 @@
 
                 <label class="flex items-center gap-2.5 text-sm font-medium text-stone-800 cursor-pointer pt-1">
                   <input type="checkbox" id="aruAdminIsActiveInput" class="w-4 h-4 accent-emerald-700" checked />
-                  <span>สิทธิ์เปิดใช้งาน (is_active = TRUE)</span>
+                  <span>สิทธิ์เปิดใช้งาน</span>
                 </label>
 
                 <div class="flex gap-2 pt-1">
@@ -770,7 +761,7 @@
                   <table class="aru-table text-xs">
                     <thead>
                       <tr>
-                        <th class="text-left">อีเมล (email)</th>
+                        <th class="text-left">อีเมล</th>
                         <th class="text-left">คำนำหน้า</th>
                         <th class="text-left">ชื่อ-นามสกุล</th>
                         <th class="text-left">สิทธิ์ประเภทผู้ประเมิน</th>
@@ -802,11 +793,11 @@
               <table class="aru-table">
                 <thead>
                   <tr>
-                    <th class="text-left">อีเมล (email)</th>
+                    <th class="text-left">อีเมล</th>
                     <th class="text-left">คำนำหน้า</th>
                     <th class="text-left">ชื่อ-นามสกุล</th>
                     <th class="text-left">สิทธิ์ประเภทผู้ประเมิน</th>
-                    <th>สถานะลงทะเบียน / User</th>
+                    <th>สถานะลงทะเบียน</th>
                     <th>สิทธิ์</th>
                     <th>จัดการ</th>
                   </tr>

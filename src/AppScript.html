@@ -2582,15 +2582,15 @@
 
     tbody.innerHTML = list.map(u => {
       const statusBtn = u.is_active
-        ? `<button type="button" onclick="handleToggleUserActive('${escapeHtml(u.email)}', false)" class="px-2.5 py-1 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-semibold cursor-pointer">เปิดใช้งาน (TRUE)</button>`
-        : `<button type="button" onclick="handleToggleUserActive('${escapeHtml(u.email)}', true)" class="px-2.5 py-1 rounded-full bg-stone-200 hover:bg-stone-300 text-stone-700 text-xs font-semibold cursor-pointer">ระงับสิทธิ์ (FALSE)</button>`;
+        ? `<button type="button" onclick="handleToggleUserActive('${escapeHtml(u.email)}', false)" class="px-2.5 py-1 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-semibold cursor-pointer">เปิดใช้งาน</button>`
+        : `<button type="button" onclick="handleToggleUserActive('${escapeHtml(u.email)}', true)" class="px-2.5 py-1 rounded-full bg-stone-200 hover:bg-stone-300 text-stone-700 text-xs font-semibold cursor-pointer">ระงับสิทธิ์</button>`;
 
       return `
         <tr>
           <td class="font-mono text-xs text-red-900 font-semibold">${escapeHtml(u.email)}</td>
           <td class="text-stone-700 text-xs font-medium">${escapeHtml(u.title || '-')}</td>
           <td class="font-semibold text-stone-900">${escapeHtml(u.name || '-')}</td>
-          <td class="text-xs text-stone-700">${escapeHtml(u.role || 'ทั้งหมด')}</td>
+          <td class="text-xs text-stone-700">${escapeHtml(u.role || 'ครูพี่เลี้ยง')}</td>
           <td class="text-center">${statusBtn}</td>
           <td class="text-center">
             <div class="inline-flex gap-1.5">
@@ -2628,11 +2628,6 @@
       }
     }
     document.getElementById('userNameInput').value = u.name || '';
-    const roleSel = document.getElementById('userRoleInput');
-    if (roleSel) {
-      const matched = Array.from(roleSel.options).some(o => o.value === u.role);
-      roleSel.value = matched ? u.role : 'ทั้งหมด';
-    }
     document.getElementById('userIsActiveInput').checked = Boolean(u.is_active);
     document.getElementById('userNameInput').focus();
   }
@@ -2656,7 +2651,7 @@
       email: document.getElementById('userEmailInput').value.trim().toLowerCase(),
       title: titleVal,
       name: document.getElementById('userNameInput').value.trim(),
-      role: document.getElementById('userRoleInput').value,
+      role: 'ครูพี่เลี้ยง',
       is_active: document.getElementById('userIsActiveInput').checked
     };
 
@@ -2731,15 +2726,14 @@
 
   function downloadUsersTemplate() {
     const sample = [
-      { email: 'supervisor1@aru.ac.th', title: 'อาจารย์ ดร.', name: 'สมชาย ใจดี', role: 'อาจารย์นิเทศก์วิชาชีพครู', is_active: true },
-      { email: 'major.teacher@gmail.com', title: 'ผศ.', name: 'สมหญิง รักเรียน', role: 'อาจารย์นิเทศก์วิชาเอก', is_active: true },
-      { email: 'mentor.school@gmail.com', title: 'นาง', name: 'สมศรี สอนดี', role: 'ครูพี่เลี้ยง', is_active: true }
+      { email: 'mentor1@gmail.com', title: 'นาง', name: 'สมศรี สอนดี', role: 'ครูพี่เลี้ยง', is_active: true },
+      { email: 'mentor2@school.ac.th', title: 'นาย', name: 'สมชาย รักเรียน', role: 'ครูพี่เลี้ยง', is_active: true }
     ];
     const ws = XLSX.utils.json_to_sheet(sample);
-    ws['!cols'] = [{ wch: 28 }, { wch: 16 }, { wch: 24 }, { wch: 26 }, { wch: 12 }];
+    ws['!cols'] = [{ wch: 28 }, { wch: 16 }, { wch: 24 }, { wch: 20 }, { wch: 12 }];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Users');
-    XLSX.writeFile(wb, 'แม่แบบรายชื่อผู้มีสิทธิ์ประเมิน_Users_ARU-SPC.xlsx');
+    XLSX.writeFile(wb, 'แม่แบบรายชื่อครูพี่เลี้ยง_Users_ARU-SPC.xlsx');
   }
 
   function handleUsersFileSelected(event) {
@@ -2771,7 +2765,7 @@
             email: email,
             title: pick(r, ['title', 'คำนำหน้า', 'คำนำหน้าชื่อ', 'prefix']),
             name: pick(r, ['name', 'ชื่อ-นามสกุล', 'ชื่อ', 'ชื่อผู้ประเมิน']) || email,
-            role: pick(r, ['role', 'บทบาท', 'ประเภทผู้ประเมิน', 'สิทธิ์']) || 'ทั้งหมด',
+            role: 'ครูพี่เลี้ยง',
             is_active: pick(r, ['is_active', 'active', 'สถานะ'])
           });
         });
