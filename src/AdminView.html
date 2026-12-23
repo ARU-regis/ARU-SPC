@@ -70,7 +70,7 @@
         </button>
         <button
           type="button"
-          onclick="loadAdminDashboard()"
+          onclick="loadAdminDashboard(true)"
           class="px-4 py-2 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-red-950 text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
         >
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -119,13 +119,14 @@
             id="filterSearch"
             class="aru-input"
             placeholder="ชื่อนักศึกษา, รหัส, เลขบัตร, โรงเรียน..."
-            onkeydown="if(event.key==='Enter') loadAdminDashboard()"
+            oninput="onAdminSearchInput()"
+            onkeydown="if(event.key==='Enter') onAdminFilterChange()"
           />
         </div>
         <div class="lg:col-span-1">
           <button
             type="button"
-            onclick="loadAdminDashboard()"
+            onclick="onAdminFilterChange()"
             class="w-full py-2.5 rounded-lg aru-btn-crimson font-heading font-semibold text-sm cursor-pointer"
           >
             กรอง
@@ -285,6 +286,9 @@
             </tbody>
           </table>
         </div>
+
+        <!-- แถบแบ่งหน้าผลการประเมินรายครั้ง (หน้าละ 20 รายการ) -->
+        <div id="evalsPaginationBar" class="hidden flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4"></div>
       </div>
 
       <!-- แท็บ 2: รายงานผลการประเมิน (รวมคะแนน 3 ส่วนเรียงต่อกันตามหัวตาราง) -->
@@ -532,6 +536,7 @@
                 </tbody>
               </table>
             </div>
+            <div id="studentsManagePaginationBar" class="hidden flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2"></div>
           </div>
         </div>
       </div>
@@ -650,6 +655,7 @@
                 </tbody>
               </table>
             </div>
+            <div id="usersManagePaginationBar" class="hidden flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-3"></div>
           </div>
         </div>
       </div>
@@ -813,6 +819,7 @@
                 </tbody>
               </table>
             </div>
+            <div id="usersAruPaginationBar" class="hidden flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-3"></div>
           </div>
         </div>
       </div>

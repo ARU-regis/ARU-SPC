@@ -10,18 +10,38 @@ var ADMIN_MAX_LOGIN_ATTEMPTS = 5;
 var ADMIN_LOCKOUT_TTL = 900; // ล็อกชั่วคราว 15 นาทีหากเดารหัสผ่านผิดเกินกำหนด
 
 /**
- * อ่านค่า Config จากชีต Config
+ * อ่านค่า Config จากชีต Config (พร้อมแคชใน CacheService เพื่อเร่งความเร็วหน้า Login)
  */
 function getConfigValue_(key, defaultValue) {
-  var ss = ensureSheetsExist();
+  var cfgCacheKey = '';
+  try {
+    var ver = getDataVersion_('CONFIG');
+    cfgCacheKey = 'CFG_' + ver + '_' + key;
+    var cachedVal = CacheService.getScriptCache().get(cfgCacheKey);
+    if (cachedVal !== null && cachedVal !== undefined) {
+      return cachedVal;
+    }
+  } catch (e) {
+    cfgCacheKey = '';
+  }
+
+  var ss = getDatabaseSpreadsheet_();
   var sheet = ss.getSheetByName(SHEET_NAMES.CONFIG);
-  var lastRow = sheet.getLastRow();
+  if (!sheet) {
+    ss = ensureSheetsExist();
+    sheet = ss.getSheetByName(SHEET_NAMES.CONFIG);
+  }
+  var lastRow = sheet ? sheet.getLastRow() : 0;
   if (lastRow < 2) return defaultValue;
 
   var rows = sheet.getRange(2, 1, lastRow - 1, 2).getDisplayValues();
   for (var i = 0; i < rows.length; i++) {
     if (String(rows[i][0]).trim() === key) {
-      return String(rows[i][1]);
+      var val = String(rows[i][1]);
+      if (cfgCacheKey) {
+        try { CacheService.getScriptCache().put(cfgCacheKey, val, 3600); } catch (e) {}
+      }
+      return val;
     }
   }
   return defaultValue;
@@ -31,8 +51,12 @@ function getConfigValue_(key, defaultValue) {
  * บันทึกค่า Config ลงชีต Config
  */
 function setConfigValue_(key, value) {
-  var ss = ensureSheetsExist();
+  var ss = getDatabaseSpreadsheet_();
   var sheet = ss.getSheetByName(SHEET_NAMES.CONFIG);
+  if (!sheet) {
+    ss = ensureSheetsExist();
+    sheet = ss.getSheetByName(SHEET_NAMES.CONFIG);
+  }
   var lastRow = sheet.getLastRow();
   var nowStr = formatDateTimeThai_(new Date());
 
@@ -41,11 +65,13 @@ function setConfigValue_(key, value) {
     for (var i = 0; i < rows.length; i++) {
       if (String(rows[i][0]).trim() === key) {
         sheet.getRange(i + 2, 2, 1, 2).setValues([[String(value), nowStr]]);
+        bumpDataVersion_('CONFIG');
         return;
       }
     }
   }
   sheet.appendRow([key, String(value), nowStr]);
+  bumpDataVersion_('CONFIG');
 }
 
 /**
@@ -188,6 +214,7 @@ function updateAdminPassword(token, currentPassword, newPassword) {
 
 /**
  * ดึงข้อมูลแดชบอร์ด Admin ทั้งหมด พร้อมตัวกรองแยกตามปีการศึกษาและสาขาวิชา
+ * ออกแบบให้อ่านแต่ละชีตเพียง 1 ครั้งต่อคำขอ และคำนวณสถิติความปลอดภัยจากข้อมูลที่อ่านมาแล้วโดยตรง
  */
 function getAdminDashboardData(token, filters) {
   try {
@@ -196,26 +223,54 @@ function getAdminDashboardData(token, filters) {
       return { success: false, unauthorized: true, message: 'เซสชันหมดอายุ (เกิน 30 นาที) กรุณาเข้าสู่ระบบใหม่' };
     }
 
-    // ตรวจสอบและเข้ารหัสเลขบัตรประชาชนเดิมที่ยังไม่ได้เข้ารหัสโดยอัตโนมัติ
-    var preStats = getNationalIdEncryptionStats_();
-    if (preStats.unencrypted > 0) {
-      try {
-        encryptAllExistingNationalIds_();
-      } catch (encErr) {
-        Logger.log('ไม่สามารถเข้ารหัสข้อมูลเดิมอัตโนมัติได้: ' + encErr.message);
-      }
-    }
-    var securityStats = getNationalIdEncryptionStats_();
-
     filters = filters || {};
     var filterYear = String(filters.academicYear || '').trim();
     var filterMajor = String(filters.major || '').trim();
     var filterEvaluatorType = String(filters.evaluatorType || '').trim();
     var search = String(filters.search || '').trim().toLowerCase();
 
-    var ss = ensureSheetsExist();
+    var ss = getDatabaseSpreadsheet_();
     var allStudents = readAllStudents_();
     var allEvals = readAllEvaluations_();
+    var allUsers = readAllUsers_();
+    var allUsersAru = readAllUserAru_();
+
+    // คำนวณสถานะการเข้ารหัสเลขบัตรประชาชนจากข้อมูลที่อ่านมาแล้ว (ไม่ต้องสแกนซ้ำอีก 5 ชีต)
+    var calcSecStats = function (stuList, evalList, aruList) {
+      var total = 0;
+      var encrypted = 0;
+      var unencrypted = 0;
+      var countCell = function (rawVal, isEnc) {
+        if (!rawVal) return;
+        total++;
+        if (isEnc) encrypted++; else unencrypted++;
+      };
+      for (var i = 0; i < stuList.length; i++) countCell(stuList[i].raw_national_id, stuList[i].is_encrypted);
+      for (var j = 0; j < evalList.length; j++) countCell(evalList[j].raw_national_id, evalList[j].is_encrypted);
+      for (var k = 0; k < aruList.length; k++) countCell(aruList[k].raw_national_id, aruList[k].is_encrypted);
+      return {
+        total: total,
+        encrypted: encrypted,
+        unencrypted: unencrypted,
+        allEncrypted: unencrypted === 0
+      };
+    };
+
+    var securityStats = calcSecStats(allStudents, allEvals, allUsersAru);
+    if (securityStats.unencrypted > 0) {
+      try {
+        var encRes = encryptAllExistingNationalIds_();
+        if (encRes && encRes.newlyEncrypted > 0) {
+          invalidateExecDataCache_('ALL');
+          allStudents = readAllStudents_();
+          allEvals = readAllEvaluations_();
+          allUsersAru = readAllUserAru_();
+          securityStats = calcSecStats(allStudents, allEvals, allUsersAru);
+        }
+      } catch (encErr) {
+        Logger.log('ไม่สามารถเข้ารหัสข้อมูลเดิมอัตโนมัติได้: ' + encErr.message);
+      }
+    }
 
     // รวบรวมรายการปีการศึกษาและสาขาวิชาทั้งหมดที่มีในระบบ
     var yearSet = {};
@@ -247,6 +302,13 @@ function getAdminDashboardData(token, filters) {
     var majorsSource = (filterYear && majorByYear[filterYear]) ? majorByYear[filterYear] : majorSet;
     var majors = Object.keys(majorsSource).sort(function (a, b) {
       return String(a).localeCompare(String(b), 'th');
+    });
+
+    var majorByYearArrays = {};
+    Object.keys(majorByYear).forEach(function (yKey) {
+      majorByYearArrays[yKey] = Object.keys(majorByYear[yKey]).sort(function (a, b) {
+        return String(a).localeCompare(String(b), 'th');
+      });
     });
 
     // กรองนักศึกษา
@@ -309,12 +371,15 @@ function getAdminDashboardData(token, filters) {
         }
       });
 
+      // นำค่าที่เข้ารหัสไว้แล้วในชีตมาใช้เป็น student_ref โดยตรง (ลดการเรียกเข้ารหัสใหม่ซ้ำเป็นพันครั้ง)
+      var studentRef = (st.is_encrypted && st.raw_national_id) ? st.raw_national_id : encryptNationalId(st.national_id);
+
       return {
         academic_year: st.academic_year,
         student_id: st.student_id,
         national_id: st.national_id,
         masked_national_id: maskNationalId(st.national_id),
-        student_ref: encryptNationalId(st.national_id),
+        student_ref: studentRef,
         prefix: st.prefix,
         first_name: st.first_name,
         last_name: st.last_name,
@@ -440,8 +505,55 @@ function getAdminDashboardData(token, filters) {
     };
 
     var safeEvaluations = filteredEvals.map(function (ev) {
-      ev.masked_national_id = maskNationalId(ev.national_id);
-      return ev;
+      return {
+        rowNumber: ev.rowNumber,
+        sheet_name: ev.sheet_name,
+        eval_id: ev.eval_id,
+        timestamp: ev.timestamp,
+        academic_year: ev.academic_year,
+        student_id: ev.student_id,
+        national_id: ev.national_id,
+        masked_national_id: maskNationalId(ev.national_id),
+        student_name: ev.student_name,
+        major: ev.major,
+        faculty: ev.faculty,
+        evaluator_type: ev.evaluator_type,
+        evaluator_prefix: ev.evaluator_prefix,
+        evaluator_name: ev.evaluator_name,
+        school_name: ev.school_name,
+        school_district: ev.school_district,
+        school_province: ev.school_province,
+        school_affiliation: ev.school_affiliation,
+        school_size: ev.school_size,
+        teaching_subject: ev.teaching_subject,
+        major_relation: ev.major_relation,
+        scores: ev.scores,
+        sum_1_1: ev.sum_1_1,
+        sum_1_2: ev.sum_1_2,
+        sum_1_3: ev.sum_1_3,
+        sum_part_1: ev.sum_part_1,
+        sum_2_1: ev.sum_2_1,
+        sum_2_2: ev.sum_2_2,
+        sum_2_3: ev.sum_2_3,
+        sum_2_4: ev.sum_2_4,
+        sum_2_5: ev.sum_2_5,
+        sum_part_2: ev.sum_part_2,
+        total_score: ev.total_score,
+        certified: ev.certified
+      };
+    });
+
+    var safeUsersAru = allUsersAru.map(function (u) {
+      return {
+        national_id_masked: u.national_id_masked || '',
+        email: u.email,
+        title: u.title,
+        name: u.name,
+        role: u.role,
+        is_active: u.is_active,
+        is_registered: Boolean(u.national_id && u.password_hash),
+        updated_at: u.updated_at
+      };
     });
 
     return {
@@ -454,14 +566,16 @@ function getAdminDashboardData(token, filters) {
       filters: {
         academicYears: academicYears,
         majors: majors,
+        allMajors: Object.keys(majorSet).sort(function (a, b) { return String(a).localeCompare(String(b), 'th'); }),
+        majorByYear: majorByYearArrays,
         evaluatorTypes: EVALUATOR_TYPES
       },
       summary: summary,
       evaluations: safeEvaluations,
       reportRows: reportRows,
       studentSummaries: studentSummaries,
-      users: readAllUsers_(),
-      usersAru: getSafeUserAruList_(),
+      users: allUsers,
+      usersAru: safeUsersAru,
       spreadsheetInfo: {
         id: ss.getId(),
         name: ss.getName(),
@@ -492,8 +606,12 @@ function uploadStudentsBatch(token, records, mode, defaultAcademicYear) {
 
     lock.waitLock(20000);
 
-    var ss = ensureSheetsExist();
+    var ss = getDatabaseSpreadsheet_();
     var sheet = ss.getSheetByName(SHEET_NAMES.STUDENTS);
+    if (!sheet) {
+      ss = ensureSheetsExist();
+      sheet = ss.getSheetByName(SHEET_NAMES.STUDENTS);
+    }
     var existing = readAllStudents_();
     var nowStr = formatDateTimeThai_(new Date());
 
@@ -584,10 +702,11 @@ function uploadStudentsBatch(token, records, mode, defaultAcademicYear) {
     });
 
     var rowsToWrite = finalList.map(function (st) {
+      var encNid = (st.is_encrypted && st.raw_national_id) ? st.raw_national_id : encryptNationalId(st.national_id);
       return [
         st.academic_year,
         st.student_id,
-        encryptNationalId(st.national_id),
+        encNid,
         st.prefix,
         st.first_name,
         st.last_name,
@@ -610,6 +729,7 @@ function uploadStudentsBatch(token, records, mode, defaultAcademicYear) {
       sheet.getRange(2, 8, rowsToWrite.length, 1).setNumberFormat('@');
       sheet.getRange(2, 1, rowsToWrite.length, STUDENT_HEADERS.length).setValues(rowsToWrite);
     }
+    bumpDataVersion_('STUDENTS');
 
     return {
       success: true,
@@ -649,8 +769,9 @@ function deleteStudentRecord(token, academicYear, nationalId) {
 
     var cleanId = decryptNationalId(nationalId);
     var targetYear = String(academicYear || '').trim();
-    var ss = ensureSheetsExist();
+    var ss = getDatabaseSpreadsheet_();
     var sheet = ss.getSheetByName(SHEET_NAMES.STUDENTS);
+    if (!sheet) return { success: false, message: 'ไม่พบข้อมูลนักศึกษา' };
     var lastRow = sheet.getLastRow();
     if (lastRow < 2) return { success: false, message: 'ไม่พบข้อมูลนักศึกษา' };
 
@@ -658,6 +779,7 @@ function deleteStudentRecord(token, academicYear, nationalId) {
     for (var i = values.length - 1; i >= 0; i--) {
       if (String(values[i][0]).trim() === targetYear && decryptNationalId(values[i][2]) === cleanId) {
         sheet.deleteRow(i + 2);
+        bumpDataVersion_('STUDENTS');
         return { success: true, message: 'ลบข้อมูลนักศึกษาเรียบร้อยแล้ว' };
       }
     }
@@ -684,7 +806,7 @@ function deleteEvaluationRecord(token, evalId, preferredSheetName) {
     }
     lock.waitLock(15000);
 
-    var ss = ensureSheetsExist();
+    var ss = getDatabaseSpreadsheet_();
     var targetId = String(evalId || '').trim();
     var candidateNames = [];
     if (preferredSheetName) candidateNames.push(String(preferredSheetName).trim());
@@ -705,6 +827,7 @@ function deleteEvaluationRecord(token, evalId, preferredSheetName) {
       for (var i = ids.length - 1; i >= 0; i--) {
         if (String(ids[i][0]).trim() === targetId) {
           sheet.deleteRow(i + 2);
+          bumpDataVersion_('EVALS');
           return { success: true, message: 'ลบรายการประเมิน (' + sheet.getName() + ') เรียบร้อยแล้ว' };
         }
       }
@@ -741,8 +864,14 @@ function updateSpreadsheetConnection(token, spreadsheetIdOrUrl) {
 
     var testSs = SpreadsheetApp.openById(targetId);
     PropertiesService.getScriptProperties().setProperty('SPREADSHEET_ID', testSs.getId());
+    resetSpreadsheetMemo_();
     ensureSheetsExist();
     var encRes = encryptAllExistingNationalIds_();
+    bumpDataVersion_('STUDENTS');
+    bumpDataVersion_('EVALS');
+    bumpDataVersion_('USERS');
+    bumpDataVersion_('USER_ARU');
+    bumpDataVersion_('CONFIG');
 
     return {
       success: true,
@@ -814,8 +943,12 @@ function saveUserRecord(token, userObj) {
     var role = 'ครูพี่เลี้ยง';
     var isActive = parseIsActive(userObj.is_active === undefined ? true : userObj.is_active);
 
-    var ss = ensureSheetsExist();
+    var ss = getDatabaseSpreadsheet_();
     var sheet = ss.getSheetByName(SHEET_NAMES.USERS);
+    if (!sheet) {
+      ss = ensureSheetsExist();
+      sheet = ss.getSheetByName(SHEET_NAMES.USERS);
+    }
     var lastRow = sheet.getLastRow();
     var updated = false;
 
@@ -836,6 +969,8 @@ function saveUserRecord(token, userObj) {
       sheet.getRange(nextRow, 1, 1, 4).setNumberFormat('@');
       sheet.getRange(nextRow, 1, 1, USER_HEADERS.length).setValues([[email, title, name, role, isActive]]);
     }
+
+    bumpDataVersion_('USERS');
 
     return {
       success: true,
@@ -864,8 +999,12 @@ function uploadUsersBatch(token, records, mode) {
       return { success: false, message: 'ไม่พบข้อมูลผู้ใช้งานในไฟล์ที่อัพโหลด' };
     }
 
-    var ss = ensureSheetsExist();
+    var ss = getDatabaseSpreadsheet_();
     var sheet = ss.getSheetByName(SHEET_NAMES.USERS);
+    if (!sheet) {
+      ss = ensureSheetsExist();
+      sheet = ss.getSheetByName(SHEET_NAMES.USERS);
+    }
     var existing = mode === 'replace_all' ? [] : readAllUsers_();
 
     var mapByEmail = {};
@@ -929,6 +1068,8 @@ function uploadUsersBatch(token, records, mode) {
       sheet.getRange(2, 1, finalList.length, USER_HEADERS.length).setValues(finalList);
     }
 
+    bumpDataVersion_('USERS');
+
     return {
       success: true,
       message: 'อัพโหลดรายชื่อผู้มีสิทธิ์ประเมินสำเร็จ',
@@ -960,8 +1101,9 @@ function toggleUserActiveStatus(token, emailInput, nextActive) {
     lock.waitLock(15000);
 
     var email = normalizeEmail(emailInput);
-    var ss = ensureSheetsExist();
+    var ss = getDatabaseSpreadsheet_();
     var sheet = ss.getSheetByName(SHEET_NAMES.USERS);
+    if (!sheet) return { success: false, message: 'ไม่พบข้อมูลผู้ใช้งาน' };
     var lastRow = sheet.getLastRow();
     if (lastRow < 2) return { success: false, message: 'ไม่พบข้อมูลผู้ใช้งาน' };
 
@@ -970,6 +1112,7 @@ function toggleUserActiveStatus(token, emailInput, nextActive) {
       if (normalizeEmail(emails[i][0]) === email) {
         var flag = parseIsActive(nextActive);
         sheet.getRange(i + 2, 5).setValue(flag);
+        bumpDataVersion_('USERS');
         return {
           success: true,
           message: flag ? 'เปิดใช้งานสิทธิ์ผู้ประเมินเรียบร้อยแล้ว' : 'ปิดใช้งานสิทธิ์ผู้ประเมินเรียบร้อยแล้ว',
@@ -997,8 +1140,9 @@ function deleteUserRecord(token, emailInput) {
     lock.waitLock(15000);
 
     var email = normalizeEmail(emailInput);
-    var ss = ensureSheetsExist();
+    var ss = getDatabaseSpreadsheet_();
     var sheet = ss.getSheetByName(SHEET_NAMES.USERS);
+    if (!sheet) return { success: false, message: 'ไม่พบข้อมูลผู้ใช้งาน' };
     var lastRow = sheet.getLastRow();
     if (lastRow < 2) return { success: false, message: 'ไม่พบข้อมูลผู้ใช้งาน' };
 
@@ -1006,6 +1150,7 @@ function deleteUserRecord(token, emailInput) {
     for (var i = emails.length - 1; i >= 0; i--) {
       if (normalizeEmail(emails[i][0]) === email) {
         sheet.deleteRow(i + 2);
+        bumpDataVersion_('USERS');
         return {
           success: true,
           message: 'ลบผู้มีสิทธิ์ประเมินเรียบร้อยแล้ว',
@@ -1073,8 +1218,12 @@ function saveUserAruRecord(token, userObj) {
       return { success: false, message: 'กรุณากรอกชื่อ-นามสกุลอาจารย์นิเทศก์' };
     }
 
-    var ss = ensureSheetsExist();
+    var ss = getDatabaseSpreadsheet_();
     var sheet = ss.getSheetByName(SHEET_NAMES.USER_ARU);
+    if (!sheet) {
+      ss = ensureSheetsExist();
+      sheet = ss.getSheetByName(SHEET_NAMES.USER_ARU);
+    }
     var existingList = readAllUserAru_();
 
     // ค้นหาแถวเดิม (จาก editing_email หรือ email)
@@ -1098,7 +1247,9 @@ function saveUserAruRecord(token, userObj) {
 
     var nowStr = formatDateTimeThai_(new Date());
     // คงเลขบัตรฯ และรหัสผ่านเดิมไว้หากอาจารย์คนนี้ลงทะเบียนครั้งแรกไปแล้ว
-    var encNid = (matchedRow && matchedRow.national_id) ? encryptNationalId(matchedRow.national_id) : '';
+    var encNid = (matchedRow && matchedRow.national_id)
+      ? ((matchedRow.is_encrypted && matchedRow.raw_national_id) ? matchedRow.raw_national_id : encryptNationalId(matchedRow.national_id))
+      : '';
     var maskedNid = (matchedRow && matchedRow.national_id) ? (matchedRow.national_id_masked || maskNationalId(matchedRow.national_id)) : '';
     var pwHash = (matchedRow && matchedRow.password_hash) ? matchedRow.password_hash : '';
 
@@ -1124,6 +1275,8 @@ function saveUserAruRecord(token, userObj) {
       sheet.getRange(nextRow, 9, 1, 1).setNumberFormat('@');
       sheet.getRange(nextRow, 1, 1, USER_ARU_HEADERS.length).setValues([rowValues]);
     }
+
+    bumpDataVersion_('USER_ARU');
 
     return {
       success: true,
@@ -1156,14 +1309,20 @@ function uploadUserAruBatch(token, records, mode) {
       return { success: false, message: 'ไม่พบข้อมูลรายชื่อในไฟล์ที่อัพโหลด' };
     }
 
-    var ss = ensureSheetsExist();
+    var ss = getDatabaseSpreadsheet_();
     var sheet = ss.getSheetByName(SHEET_NAMES.USER_ARU);
+    if (!sheet) {
+      ss = ensureSheetsExist();
+      sheet = ss.getSheetByName(SHEET_NAMES.USER_ARU);
+    }
     var existing = mode === 'replace_all' ? [] : readAllUserAru_();
 
     var mapByEmail = {};
     existing.forEach(function (u) {
       if (!u.email) return;
       mapByEmail[u.email] = {
+        raw_national_id: u.raw_national_id || '',
+        is_encrypted: Boolean(u.is_encrypted),
         national_id: u.national_id || '',
         national_id_masked: u.national_id_masked || '',
         password_hash: u.password_hash || '',
@@ -1208,6 +1367,8 @@ function uploadUserAruBatch(token, records, mode) {
       }
 
       mapByEmail[email] = {
+        raw_national_id: prev ? prev.raw_national_id : '',
+        is_encrypted: prev ? prev.is_encrypted : false,
         national_id: prev ? prev.national_id : '',
         national_id_masked: prev ? prev.national_id_masked : '',
         password_hash: prev ? prev.password_hash : '',
@@ -1232,8 +1393,11 @@ function uploadUserAruBatch(token, records, mode) {
     }).sort(function (a, b) {
       return String(a.name).localeCompare(String(b.name), 'th');
     }).map(function (u) {
+      var encNid = u.national_id
+        ? ((u.is_encrypted && u.raw_national_id) ? u.raw_national_id : encryptNationalId(u.national_id))
+        : '';
       return [
-        u.national_id ? encryptNationalId(u.national_id) : '',
+        encNid,
         u.national_id ? (u.national_id_masked || maskNationalId(u.national_id)) : '',
         u.password_hash || '',
         u.email,
@@ -1254,6 +1418,8 @@ function uploadUserAruBatch(token, records, mode) {
       sheet.getRange(2, 9, finalRows.length, 1).setNumberFormat('@');
       sheet.getRange(2, 1, finalRows.length, USER_ARU_HEADERS.length).setValues(finalRows);
     }
+
+    bumpDataVersion_('USER_ARU');
 
     return {
       success: true,
@@ -1286,8 +1452,9 @@ function toggleUserAruActiveStatus(token, emailInput, nextActive) {
     lock.waitLock(15000);
 
     var email = normalizeEmail(emailInput);
-    var ss = ensureSheetsExist();
+    var ss = getDatabaseSpreadsheet_();
     var sheet = ss.getSheetByName(SHEET_NAMES.USER_ARU);
+    if (!sheet) return { success: false, message: 'ไม่พบข้อมูลบัญชี UserARU' };
     var lastRow = sheet.getLastRow();
     if (lastRow < 2) return { success: false, message: 'ไม่พบข้อมูลบัญชี UserARU' };
 
@@ -1297,6 +1464,7 @@ function toggleUserAruActiveStatus(token, emailInput, nextActive) {
         var flag = parseIsActive(nextActive);
         sheet.getRange(i + 2, 8).setValue(flag);
         sheet.getRange(i + 2, 9).setNumberFormat('@').setValue(formatDateTimeThai_(new Date()));
+        bumpDataVersion_('USER_ARU');
         return {
           success: true,
           message: flag ? 'เปิดใช้งานบัญชี UserARU เรียบร้อยแล้ว' : 'ระงับบัญชี UserARU เรียบร้อยแล้ว',
@@ -1324,8 +1492,9 @@ function deleteUserAruRecord(token, emailInput) {
     lock.waitLock(15000);
 
     var email = normalizeEmail(emailInput);
-    var ss = ensureSheetsExist();
+    var ss = getDatabaseSpreadsheet_();
     var sheet = ss.getSheetByName(SHEET_NAMES.USER_ARU);
+    if (!sheet) return { success: false, message: 'ไม่พบข้อมูลบัญชี UserARU' };
     var lastRow = sheet.getLastRow();
     if (lastRow < 2) return { success: false, message: 'ไม่พบข้อมูลบัญชี UserARU' };
 
@@ -1333,6 +1502,7 @@ function deleteUserAruRecord(token, emailInput) {
     for (var i = emails.length - 1; i >= 0; i--) {
       if (normalizeEmail(emails[i][0]) === email) {
         sheet.deleteRow(i + 2);
+        bumpDataVersion_('USER_ARU');
         return {
           success: true,
           message: 'ลบบัญชี UserARU เรียบร้อยแล้ว',

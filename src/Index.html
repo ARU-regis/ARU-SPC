@@ -5,19 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ระบบการประเมินสมรรถนะทางวิชาชีพครู | มหาวิทยาลัยราชภัฏพระนครศรีอยุธยา</title>
 
-  <!-- Google Fonts: Prompt & Sarabun -->
+  <!-- Preconnect เพื่อเร่งความเร็วในการโหลดฟอนต์และไลบรารี -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://cdn.tailwindcss.com" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
 
-  <!-- SweetAlert2 -->
-  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-
-  <!-- SheetJS สำหรับอ่านและส่งออกไฟล์ Excel/CSV -->
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- SweetAlert2 (โหลดแบบไม่บล็อกการแสดงผลหน้าแรก; ส่วน SheetJS จะโหลดเฉพาะเมื่อใช้งาน Excel) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
   <?!= include('Styles'); ?>
 </head>

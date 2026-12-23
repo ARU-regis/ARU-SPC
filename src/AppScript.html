@@ -171,13 +171,69 @@
     adminSessionInterval: null,
     adminWarnedTwoMin: false,
     revealFullNationalId: false,
+    adminRawData: null,
     adminData: null,
+    evalsById: {},
+    activeAdminTab: 'evals',
+    dirtyAdminTabs: {},
+    evalsPage: 1,
     reportPage: 1,
     summaryPage: 1,
+    studentsManagePage: 1,
+    usersManagePage: 1,
+    usersAruPage: 1,
+    adminSearchTimer: null,
+    evalFormInitialized: false,
     pendingUploadRows: [],
     pendingUploadUsers: [],
     pendingUploadUsersAru: []
   };
+
+  // โหลดไลบรารี SheetJS (XLSX) เฉพาะเมื่อมีการใช้งาน Excel เพื่อไม่ให้หน่วงการเปิดหน้าแรก
+  let _xlsxLoadPromise = null;
+  function ensureXlsxLoaded() {
+    if (typeof window !== 'undefined' && typeof window.XLSX !== 'undefined') {
+      return Promise.resolve(window.XLSX);
+    }
+    if (typeof XLSX !== 'undefined') {
+      return Promise.resolve(XLSX);
+    }
+    if (_xlsxLoadPromise) return _xlsxLoadPromise;
+
+    _xlsxLoadPromise = new Promise((resolve, reject) => {
+      if (typeof document === 'undefined' || !document.createElement) {
+        reject(new Error('ไม่สามารถโหลดไลบรารี Excel ได้ในสภาพแวดล้อมนี้'));
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+      script.async = true;
+      script.onload = () => {
+        if (typeof window.XLSX !== 'undefined') {
+          resolve(window.XLSX);
+        } else {
+          _xlsxLoadPromise = null;
+          reject(new Error('โหลดไลบรารี Excel (SheetJS) ไม่สำเร็จ'));
+        }
+      };
+      script.onerror = () => {
+        _xlsxLoadPromise = null;
+        reject(new Error('ไม่สามารถเชื่อมต่อเพื่อโหลดไลบรารี Excel ได้ กรุณาตรวจสอบอินเทอร์เน็ต'));
+      };
+      document.head.appendChild(script);
+    });
+    return _xlsxLoadPromise;
+  }
+
+  function preloadXlsxInBackground() {
+    if (typeof window === 'undefined' || typeof window.XLSX !== 'undefined' || _xlsxLoadPromise) return;
+    const kick = () => { ensureXlsxLoaded().catch(() => {}); };
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(kick, { timeout: 2500 });
+    } else {
+      setTimeout(kick, 400);
+    }
+  }
 
   // =========================================================================
   // 3. Utilities และตัวช่วยเรียก Google Apps Script
@@ -229,12 +285,17 @@
     return maskedId || maskNationalIdClient(plainId);
   }
 
+  function ensureEvalFormInitialized() {
+    if (AppState.evalFormInitialized) return;
+    AppState.evalFormInitialized = true;
+    populateProvinceDropdown();
+    renderEvaluationQuestions();
+  }
+
   // =========================================================================
   // 4. การเริ่มต้นระบบและการสลับหน้า (Evaluator <-> Admin)
   // =========================================================================
   document.addEventListener('DOMContentLoaded', () => {
-    populateProvinceDropdown();
-    renderEvaluationQuestions();
     setupNationalIdInput();
     setupUploadDropzone();
 
@@ -278,6 +339,13 @@
     });
 
     switchMainView(AppState.currentView);
+
+    // เตรียมแบบฟอร์มประเมินล่วงหน้าช่วงเบราว์เซอร์ว่าง เพื่อไม่ให้หน่วงการแสดงผลหน้าแรก
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(() => ensureEvalFormInitialized(), { timeout: 1500 });
+    } else {
+      setTimeout(() => ensureEvalFormInitialized(), 150);
+    }
   });
 
   function setupCitizenIdFormatter(inputId, counterId) {
@@ -343,6 +411,7 @@
 
   function openEvaluatorPortal(portal) {
     closeEvalDropdown();
+    ensureEvalFormInitialized();
     const targetPortal = portal === 'aru' ? 'aru' : 'mentor';
     AppState.activeEvalPortal = targetPortal;
     AppState.currentView = targetPortal;
@@ -380,6 +449,7 @@
       if (evalSec) evalSec.classList.add('hidden');
       if (adminSec) adminSec.classList.remove('hidden');
       setNavActiveButton('admin');
+      preloadXlsxInBackground();
 
       if (AppState.adminToken) {
         if (AppState.adminExpiresAt && Date.now() >= AppState.adminExpiresAt) {
@@ -1039,9 +1109,16 @@
   // 7. ระบบผู้ดูแลระบบ (Admin) — Login, Session 30 นาที, Dashboard, Filter, Tabs
   // =========================================================================
   function clearSensitiveAdminDom() {
+    AppState.adminRawData = null;
     AppState.adminData = null;
+    AppState.evalsById = {};
+    AppState.dirtyAdminTabs = {};
+    AppState.evalsPage = 1;
     AppState.reportPage = 1;
     AppState.summaryPage = 1;
+    AppState.studentsManagePage = 1;
+    AppState.usersManagePage = 1;
+    AppState.usersAruPage = 1;
     AppState.revealFullNationalId = false;
     updateNationalIdToggleBtnUi();
     const tbodyIds = ['evalsTableBody', 'studentSummaryTableBody', 'studentsManageTableBody', 'reportTableBody', 'usersManageTableBody', 'usersAruManageTableBody'];
@@ -1049,7 +1126,7 @@
       const el = document.getElementById(id);
       if (el) el.innerHTML = '';
     });
-    ['reportPaginationBar', 'summaryPaginationBar'].forEach(id => {
+    ['evalsPaginationBar', 'reportPaginationBar', 'summaryPaginationBar', 'studentsManagePaginationBar', 'usersManagePaginationBar', 'usersAruPaginationBar'].forEach(id => {
       const el = document.getElementById(id);
       if (el) {
         el.innerHTML = '';
@@ -1170,10 +1247,8 @@
     AppState.revealFullNationalId = !AppState.revealFullNationalId;
     updateNationalIdToggleBtnUi();
     if (AppState.adminData) {
-      renderEvalsTable(AppState.adminData.evaluations);
-      renderReportTable(AppState.adminData.reportRows);
-      renderStudentSummaryTable(AppState.adminData.studentSummaries);
-      renderStudentsManageTable(AppState.adminData.studentSummaries);
+      markAdminTabsDirty(['evals', 'report', 'summary', 'upload']);
+      renderActiveAdminTab();
     }
   }
 
@@ -1252,6 +1327,34 @@
     }
   }
 
+  function markAdminTabsDirty(tabNames) {
+    const targets = tabNames || ['evals', 'report', 'summary', 'upload', 'users', 'users_aru'];
+    targets.forEach(t => { AppState.dirtyAdminTabs[t] = true; });
+  }
+
+  function renderAdminTabByName(tabName) {
+    if (!AppState.adminData) return;
+    const d = AppState.adminData;
+    if (tabName === 'evals') {
+      renderEvalsTable(d.evaluations);
+    } else if (tabName === 'report') {
+      renderReportTable(d.reportRows);
+    } else if (tabName === 'summary') {
+      renderStudentSummaryTable(d.studentSummaries);
+    } else if (tabName === 'upload') {
+      renderStudentsManageTable(d.studentSummaries);
+    } else if (tabName === 'users') {
+      renderUsersManageTable(d.users || []);
+    } else if (tabName === 'users_aru') {
+      renderUsersAruManageTable(d.usersAru || []);
+    }
+    AppState.dirtyAdminTabs[tabName] = false;
+  }
+
+  function renderActiveAdminTab() {
+    renderAdminTabByName(AppState.activeAdminTab || 'evals');
+  }
+
   function switchAdminTab(tabName) {
     const tabs = {
       evals: { btn: 'tabBtnEvals', panel: 'adminTabEvals' },
@@ -1263,37 +1366,220 @@
       settings: { btn: 'tabBtnSettings', panel: 'adminTabSettings' }
     };
 
+    AppState.activeAdminTab = tabName;
     Object.keys(tabs).forEach(k => {
       document.getElementById(tabs[k].btn).classList.toggle('active', k === tabName);
       document.getElementById(tabs[k].panel).classList.toggle('hidden', k !== tabName);
     });
+
+    if (AppState.adminData && AppState.dirtyAdminTabs[tabName]) {
+      renderAdminTabByName(tabName);
+    }
   }
 
   function onAdminFilterChange() {
-    loadAdminDashboard();
+    if (AppState.adminRawData) {
+      applyAdminFiltersLocally();
+    } else {
+      loadAdminDashboard(true);
+    }
   }
 
-  async function loadAdminDashboard() {
-    if (!AppState.adminToken) {
-      showAdminLoginPanel();
-      return;
-    }
+  function onAdminSearchInput() {
+    if (AppState.adminSearchTimer) clearTimeout(AppState.adminSearchTimer);
+    AppState.adminSearchTimer = setTimeout(() => {
+      if (AppState.adminRawData) {
+        applyAdminFiltersLocally();
+      }
+    }, 150);
+  }
+
+  /**
+   * กรองข้อมูลและคำนวณค่าเฉลี่ยบนฝั่งหน้าเว็บทันที (< 10ms) โดยไม่ต้องเรียกเซิร์ฟเวอร์ซ้ำ
+   */
+  function applyAdminFiltersLocally() {
+    const raw = AppState.adminRawData;
+    if (!raw) return;
 
     const yearEl = document.getElementById('filterAcademicYear');
     const majorEl = document.getElementById('filterMajor');
     const typeEl = document.getElementById('filterEvaluatorType');
     const searchEl = document.getElementById('filterSearch');
 
-    const filters = {
-      academicYear: yearEl ? yearEl.value : '',
-      major: majorEl ? majorEl.value : '',
-      evaluatorType: typeEl ? typeEl.value : '',
-      search: searchEl ? searchEl.value.trim() : ''
+    const filterYear = yearEl ? String(yearEl.value || '').trim() : '';
+    let filterMajor = majorEl ? String(majorEl.value || '').trim() : '';
+    const filterEvaluatorType = typeEl ? String(typeEl.value || '').trim() : '';
+    const search = searchEl ? String(searchEl.value || '').trim().toLowerCase() : '';
+
+    // อัปเดตตัวเลือกสาขาวิชาตามปีการศึกษาที่เลือกทันที
+    const filterOpts = raw.filters || {};
+    const availableMajors = (filterYear && filterOpts.majorByYear && filterOpts.majorByYear[filterYear])
+      ? filterOpts.majorByYear[filterYear]
+      : (filterOpts.allMajors || filterOpts.majors || []);
+    if (filterMajor && !availableMajors.includes(filterMajor)) {
+      filterMajor = '';
+    }
+    renderAdminFilters({ academicYears: filterOpts.academicYears || [], majors: availableMajors }, {
+      academicYear: filterYear,
+      major: filterMajor
+    });
+
+    const allStudents = raw.studentSummaries || [];
+    const allEvals = raw.evaluations || [];
+    const allReportRows = raw.reportRows || [];
+
+    // 1. กรองนักศึกษา
+    const filteredStudents = allStudents.filter(s => {
+      if (filterYear && s.academic_year !== filterYear) return false;
+      if (filterMajor && s.major !== filterMajor) return false;
+      if (search) {
+        const hay = `${s.student_id || ''} ${s.national_id || ''} ${s.prefix || ''} ${s.first_name || ''} ${s.last_name || ''} ${s.major || ''} ${s.section || ''} ${s.faculty || ''}`.toLowerCase();
+        if (hay.indexOf(search) === -1) return false;
+      }
+      return true;
+    });
+
+    // 2. กรองผลการประเมินรายครั้ง
+    const filteredEvals = allEvals.filter(e => {
+      if (filterYear && e.academic_year !== filterYear) return false;
+      if (filterMajor && e.major !== filterMajor) return false;
+      if (filterEvaluatorType && e.evaluator_type !== filterEvaluatorType) return false;
+      if (search) {
+        const hay = `${e.student_id || ''} ${e.national_id || ''} ${e.student_name || ''} ${e.major || ''} ${e.evaluator_type || ''} ${e.evaluator_name || ''} ${e.school_name || ''} ${e.school_province || ''}`.toLowerCase();
+        if (hay.indexOf(search) === -1) return false;
+      }
+      return true;
+    });
+
+    // 3. จับคู่ผลการประเมินเข้ากับนักศึกษาแต่ละคน (คำนวณสรุปรายบุคคลตามตัวกรอง)
+    const evalsByStudentKey = {};
+    for (let i = 0; i < filteredEvals.length; i++) {
+      const e = filteredEvals[i];
+      const key = `${e.academic_year}|${e.national_id}`;
+      if (!evalsByStudentKey[key]) evalsByStudentKey[key] = [];
+      evalsByStudentKey[key].push(e);
+    }
+
+    let evaluatedStudentCount = 0;
+    const filteredStudentKeySet = {};
+    const studentSummaries = filteredStudents.map(st => {
+      const key = `${st.academic_year}|${st.national_id}`;
+      filteredStudentKeySet[key] = true;
+      const stEvals = evalsByStudentKey[key] || [];
+      const count = stEvals.length;
+      if (count > 0) evaluatedStudentCount++;
+
+      // หากไม่ได้กรองประเภทผู้ประเมินหรือคำค้น ให้ใช้ค่าเฉลี่ยที่เซิร์ฟเวอร์คำนวณไว้แล้วเพื่อความเร็วสูงสุด
+      if (!filterEvaluatorType && !search) {
+        return st;
+      }
+
+      const avg = field => {
+        if (count === 0) return null;
+        let sum = 0;
+        for (let j = 0; j < count; j++) sum += Number(stEvals[j][field]) || 0;
+        return Math.round((sum / count) * 100) / 100;
+      };
+
+      const evaluatedByTypes = [];
+      for (let j = 0; j < count; j++) {
+        const t = stEvals[j].evaluator_type;
+        if (t && evaluatedByTypes.indexOf(t) === -1) evaluatedByTypes.push(t);
+      }
+
+      return {
+        ...st,
+        eval_count: count,
+        evaluated_by_types: evaluatedByTypes,
+        latest_school: count > 0 ? stEvals[0].school_name : '-',
+        latest_timestamp: count > 0 ? stEvals[0].timestamp : '-',
+        sum_1_1: avg('sum_1_1'),
+        sum_1_2: avg('sum_1_2'),
+        sum_1_3: avg('sum_1_3'),
+        sum_part_1: avg('sum_part_1'),
+        sum_2_1: avg('sum_2_1'),
+        sum_2_2: avg('sum_2_2'),
+        sum_2_3: avg('sum_2_3'),
+        sum_2_4: avg('sum_2_4'),
+        sum_2_5: avg('sum_2_5'),
+        sum_part_2: avg('sum_part_2'),
+        total_score: avg('total_score')
+      };
+    });
+
+    // 4. กรองรายงานผลการประเมิน 3 ส่วนให้ตรงกับนักศึกษาที่ผ่านตัวกรอง
+    const reportRows = allReportRows.filter(r => Boolean(filteredStudentKeySet[`${r.academic_year}|${r.national_id}`]));
+
+    // 5. คำนวณ KPI และค่าเฉลี่ยรายหัวข้อย่อย
+    const evalTotal = filteredEvals.length;
+    const calcOverallAvg = field => {
+      if (evalTotal === 0) return 0;
+      let s = 0;
+      for (let i = 0; i < evalTotal; i++) s += Number(filteredEvals[i][field]) || 0;
+      return Math.round((s / evalTotal) * 100) / 100;
     };
+
+    const summary = {
+      totalStudents: filteredStudents.length,
+      evaluatedStudents: evaluatedStudentCount,
+      pendingStudents: Math.max(0, filteredStudents.length - evaluatedStudentCount),
+      totalEvaluations: evalTotal,
+      avg_1_1: calcOverallAvg('sum_1_1'),
+      avg_1_2: calcOverallAvg('sum_1_2'),
+      avg_1_3: calcOverallAvg('sum_1_3'),
+      avg_part_1: calcOverallAvg('sum_part_1'),
+      avg_2_1: calcOverallAvg('sum_2_1'),
+      avg_2_2: calcOverallAvg('sum_2_2'),
+      avg_2_3: calcOverallAvg('sum_2_3'),
+      avg_2_4: calcOverallAvg('sum_2_4'),
+      avg_2_5: calcOverallAvg('sum_2_5'),
+      avg_part_2: calcOverallAvg('sum_part_2'),
+      avg_total: calcOverallAvg('total_score')
+    };
+
+    AppState.adminData = {
+      ...raw,
+      summary,
+      evaluations: filteredEvals,
+      reportRows,
+      studentSummaries,
+      users: raw.users || [],
+      usersAru: raw.usersAru || []
+    };
+
+    AppState.evalsPage = 1;
+    AppState.reportPage = 1;
+    AppState.summaryPage = 1;
+    AppState.studentsManagePage = 1;
+
+    renderAdminKPIs(summary, raw.spreadsheetInfo);
+    // อัปเดตป้ายจำนวนในแท็บจัดการ (แม้แท็บยังไม่เปิด) และเรนเดอร์เฉพาะแท็บที่กำลังเปิดอยู่ทันที
+    const stBadge = document.getElementById('studentListCountBadge');
+    if (stBadge) stBadge.textContent = `${studentSummaries.length} คน`;
+    const uBadge = document.getElementById('usersListCountBadge');
+    if (uBadge) uBadge.textContent = `${(raw.users || []).length} คน`;
+    const aruBadge = document.getElementById('usersAruCountBadge');
+    if (aruBadge) aruBadge.textContent = `${(raw.usersAru || []).length} รายชื่อ`;
+
+    markAdminTabsDirty(['evals', 'report', 'summary', 'upload', 'users', 'users_aru']);
+    renderActiveAdminTab();
+  }
+
+  async function loadAdminDashboard(forceRefresh = false) {
+    if (!AppState.adminToken) {
+      showAdminLoginPanel();
+      return;
+    }
+
+    if (!forceRefresh && AppState.adminRawData) {
+      applyAdminFiltersLocally();
+      return;
+    }
 
     setLoading(true, 'กำลังโหลดข้อมูลแดชบอร์ด...');
     try {
-      const res = await runServer('getAdminDashboardData', AppState.adminToken, filters);
+      // โหลดข้อมูลทั้งหมดครั้งเดียวแล้วกรองบนฝั่งหน้าเว็บทันทีในครั้งถัดไป
+      const res = await runServer('getAdminDashboardData', AppState.adminToken, {});
       setLoading(false);
 
       if (!res || !res.success) {
@@ -1312,18 +1598,18 @@
         }
       }
 
-      AppState.adminData = res;
-      AppState.reportPage = 1;
-      AppState.summaryPage = 1;
+      // สร้างดัชนีค้นหาผลการประเมินแบบ O(1) สำหรับเปิด Modal ดูรายละเอียดได้ทันที
+      const evalsIndex = {};
+      (res.evaluations || []).forEach(ev => {
+        if (ev && ev.eval_id) evalsIndex[ev.eval_id] = ev;
+      });
+      AppState.evalsById = evalsIndex;
+      AppState.adminRawData = res;
+      AppState.usersManagePage = 1;
+      AppState.usersAruPage = 1;
+
       renderSecurityStatus(res.securityStats);
-      renderAdminFilters(res.filters, filters);
-      renderAdminKPIs(res.summary, res.spreadsheetInfo);
-      renderEvalsTable(res.evaluations);
-      renderReportTable(res.reportRows);
-      renderStudentSummaryTable(res.studentSummaries);
-      renderStudentsManageTable(res.studentSummaries);
-      renderUsersManageTable(res.users || []);
-      renderUsersAruManageTable(res.usersAru || []);
+      applyAdminFiltersLocally();
     } catch (err) {
       setLoading(false);
       Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: err.message });
@@ -1379,16 +1665,30 @@
     return `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${cls}">${escapeHtml(t)}</span>`;
   }
 
+  function changeEvalsPage(pageNum) {
+    AppState.evalsPage = Math.max(1, Number(pageNum) || 1);
+    const evals = (AppState.adminData && AppState.adminData.evaluations) || [];
+    renderEvalsTable(evals);
+  }
+
   function renderEvalsTable(evals) {
     const tbody = document.getElementById('evalsTableBody');
+    if (!tbody) return;
     if (!evals || evals.length === 0) {
       tbody.innerHTML = '<tr><td colspan="19" class="text-center py-10 text-stone-500">ไม่พบข้อมูลผลการประเมินตามเงื่อนไขที่เลือก</td></tr>';
+      renderPaginationBar('evalsPaginationBar', 0, 1, ADMIN_TABLE_PAGE_SIZE, 'changeEvalsPage');
       return;
     }
 
-    tbody.innerHTML = evals.map((e, idx) => `
+    const totalPages = Math.max(1, Math.ceil(evals.length / ADMIN_TABLE_PAGE_SIZE));
+    if (AppState.evalsPage > totalPages) AppState.evalsPage = totalPages;
+    if (AppState.evalsPage < 1) AppState.evalsPage = 1;
+    const startIdx = (AppState.evalsPage - 1) * ADMIN_TABLE_PAGE_SIZE;
+    const pageItems = evals.slice(startIdx, startIdx + ADMIN_TABLE_PAGE_SIZE);
+
+    tbody.innerHTML = pageItems.map((e, idx) => `
       <tr>
-        <td class="text-center text-stone-500">${idx + 1}</td>
+        <td class="text-center text-stone-500">${startIdx + idx + 1}</td>
         <td><span class="px-2 py-0.5 rounded bg-amber-100 text-red-950 font-semibold text-xs">${escapeHtml(e.academic_year)}</span></td>
         <td class="font-semibold text-red-900">${escapeHtml(e.student_id)}</td>
         <td>
@@ -1420,6 +1720,7 @@
         </td>
       </tr>
     `).join('');
+    renderPaginationBar('evalsPaginationBar', evals.length, AppState.evalsPage, ADMIN_TABLE_PAGE_SIZE, 'changeEvalsPage');
   }
 
   function renderPaginationBar(containerId, totalItems, currentPage, pageSize, onPageFnName) {
@@ -1545,17 +1846,31 @@
     renderPaginationBar('summaryPaginationBar', list.length, AppState.summaryPage, ADMIN_TABLE_PAGE_SIZE, 'changeSummaryPage');
   }
 
+  function changeStudentsManagePage(pageNum) {
+    AppState.studentsManagePage = Math.max(1, Number(pageNum) || 1);
+    const list = (AppState.adminData && AppState.adminData.studentSummaries) || [];
+    renderStudentsManageTable(list);
+  }
+
   function renderStudentsManageTable(list) {
     const tbody = document.getElementById('studentsManageTableBody');
     const badge = document.getElementById('studentListCountBadge');
-    badge.textContent = `${(list || []).length} คน`;
+    if (badge) badge.textContent = `${(list || []).length} คน`;
+    if (!tbody) return;
 
     if (!list || list.length === 0) {
       tbody.innerHTML = '<tr><td colspan="10" class="text-center py-8 text-stone-500">ยังไม่มีข้อมูลนักศึกษาในระบบ กรุณาอัพโหลดไฟล์ทางด้านซ้าย</td></tr>';
+      renderPaginationBar('studentsManagePaginationBar', 0, 1, ADMIN_TABLE_PAGE_SIZE, 'changeStudentsManagePage');
       return;
     }
 
-    tbody.innerHTML = list.map(st => `
+    const totalPages = Math.max(1, Math.ceil(list.length / ADMIN_TABLE_PAGE_SIZE));
+    if (AppState.studentsManagePage > totalPages) AppState.studentsManagePage = totalPages;
+    if (AppState.studentsManagePage < 1) AppState.studentsManagePage = 1;
+    const startIdx = (AppState.studentsManagePage - 1) * ADMIN_TABLE_PAGE_SIZE;
+    const pageItems = list.slice(startIdx, startIdx + ADMIN_TABLE_PAGE_SIZE);
+
+    tbody.innerHTML = pageItems.map(st => `
       <tr>
         <td class="text-center"><span class="px-2 py-0.5 rounded bg-amber-100 text-red-950 text-xs font-semibold">${escapeHtml(st.academic_year)}</span></td>
         <td class="font-semibold text-red-900">${escapeHtml(st.student_id)}</td>
@@ -1575,14 +1890,15 @@
         </td>
       </tr>
     `).join('');
+    renderPaginationBar('studentsManagePaginationBar', list.length, AppState.studentsManagePage, ADMIN_TABLE_PAGE_SIZE, 'changeStudentsManagePage');
   }
 
   // =========================================================================
   // 8. Modal แสดงรายละเอียดผลการประเมินรายบุคคล (25 ข้อ)
   // =========================================================================
   function openEvalDetailModal(evalId) {
-    const list = (AppState.adminData && AppState.adminData.evaluations) || [];
-    const e = list.find(item => item.eval_id === evalId);
+    const e = (AppState.evalsById && AppState.evalsById[evalId]) ||
+      ((AppState.adminData && AppState.adminData.evaluations) || []).find(item => item.eval_id === evalId);
     if (!e) return;
 
     document.getElementById('modalEvalSubtitle').textContent = `รหัสการประเมิน: ${e.eval_id} | บันทึกเมื่อ: ${e.timestamp}`;
@@ -1715,7 +2031,13 @@
     return '';
   }
 
-  function parseStudentUploadFile(file) {
+  async function parseStudentUploadFile(file) {
+    try {
+      await ensureXlsxLoaded();
+    } catch (loadErr) {
+      Swal.fire({ icon: 'error', title: 'โหลดไลบรารี Excel ไม่สำเร็จ', text: loadErr.message });
+      return;
+    }
     const reader = new FileReader();
     reader.onload = e => {
       try {
@@ -1850,14 +2172,20 @@
         title: 'อัพโหลดข้อมูลนักศึกษาสำเร็จ!',
         html: `นำเข้าทั้งหมด <strong>${res.stats.processed}</strong> คน (เพิ่มใหม่ ${res.stats.inserted} / อัปเดต ${res.stats.updated})<br>รวมนักศึกษาทั้งหมดในฐานข้อมูล: <strong>${res.stats.totalInDatabase}</strong> คน`
       });
-      loadAdminDashboard();
+      loadAdminDashboard(true);
     } catch (err) {
       setLoading(false);
       Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: err.message });
     }
   }
 
-  function downloadStudentTemplate() {
+  async function downloadStudentTemplate() {
+    try {
+      await ensureXlsxLoaded();
+    } catch (loadErr) {
+      Swal.fire({ icon: 'error', title: 'โหลดไลบรารี Excel ไม่สำเร็จ', text: loadErr.message });
+      return;
+    }
     const thaiYear = String(new Date().getFullYear() + 543);
     const sampleData = [
       {
@@ -1912,7 +2240,7 @@
       const res = await runServer('deleteStudentRecord', AppState.adminToken, academicYear, nationalId);
       setLoading(false);
       if (res && res.success) {
-        loadAdminDashboard();
+        loadAdminDashboard(true);
       } else if (res && res.unauthorized) {
         forceAdminSessionExpiredLogout(res.message);
       } else {
@@ -1941,7 +2269,7 @@
       const res = await runServer('deleteEvaluationRecord', AppState.adminToken, evalId, sheetName || '');
       setLoading(false);
       if (res && res.success) {
-        loadAdminDashboard();
+        loadAdminDashboard(true);
       } else if (res && res.unauthorized) {
         forceAdminSessionExpiredLogout(res.message);
       } else {
@@ -1953,10 +2281,16 @@
     }
   }
 
-  function exportEvaluationsToExcel() {
+  async function exportEvaluationsToExcel() {
     const evals = (AppState.adminData && AppState.adminData.evaluations) || [];
     if (evals.length === 0) {
       Swal.fire({ icon: 'info', title: 'ไม่มีข้อมูลสำหรับส่งออก', text: 'ไม่พบรายการประเมินตามตัวกรองที่เลือก' });
+      return;
+    }
+    try {
+      await ensureXlsxLoaded();
+    } catch (loadErr) {
+      Swal.fire({ icon: 'error', title: 'โหลดไลบรารี Excel ไม่สำเร็จ', text: loadErr.message });
       return;
     }
 
@@ -2066,10 +2400,16 @@
     renderPaginationBar('reportPaginationBar', rows.length, AppState.reportPage, ADMIN_TABLE_PAGE_SIZE, 'changeReportPage');
   }
 
-  function exportReportToExcel() {
+  async function exportReportToExcel() {
     const rows = (AppState.adminData && AppState.adminData.reportRows) || [];
     if (rows.length === 0) {
       Swal.fire({ icon: 'info', title: 'ไม่มีข้อมูลสำหรับส่งออก', text: 'ไม่พบข้อมูลรายงานผลการประเมินตามตัวกรองที่เลือก' });
+      return;
+    }
+    try {
+      await ensureXlsxLoaded();
+    } catch (loadErr) {
+      Swal.fire({ icon: 'error', title: 'โหลดไลบรารี Excel ไม่สำเร็จ', text: loadErr.message });
       return;
     }
 
@@ -2176,10 +2516,16 @@
     XLSX.writeFile(wb, `รายงานผลการประเมิน_ARU-SPC_${yearTag}_${majorTag}.xlsx`);
   }
 
-  function exportStudentSummaryToExcel() {
+  async function exportStudentSummaryToExcel() {
     const list = (AppState.adminData && AppState.adminData.studentSummaries) || [];
     if (list.length === 0) {
       Swal.fire({ icon: 'info', title: 'ไม่มีข้อมูลสำหรับส่งออก', text: 'ไม่พบรายชื่อนักศึกษาตามตัวกรองที่เลือก' });
+      return;
+    }
+    try {
+      await ensureXlsxLoaded();
+    } catch (loadErr) {
+      Swal.fire({ icon: 'error', title: 'โหลดไลบรารี Excel ไม่สำเร็จ', text: loadErr.message });
       return;
     }
 
@@ -2259,7 +2605,7 @@
       if (res && res.success) {
         document.getElementById('spreadsheetIdInput').value = '';
         Swal.fire({ icon: 'success', title: 'เชื่อมต่อสำเร็จ', text: res.message });
-        loadAdminDashboard();
+        loadAdminDashboard(true);
       } else if (res && res.unauthorized) {
         forceAdminSessionExpiredLogout(res.message);
       } else {
@@ -2673,6 +3019,12 @@
     }
   }
 
+  function changeUsersManagePage(pageNum) {
+    AppState.usersManagePage = Math.max(1, Number(pageNum) || 1);
+    const list = (AppState.adminData && AppState.adminData.users) || [];
+    renderUsersManageTable(list);
+  }
+
   function renderUsersManageTable(list) {
     const tbody = document.getElementById('usersManageTableBody');
     const badge = document.getElementById('usersListCountBadge');
@@ -2681,10 +3033,17 @@
 
     if (!list || list.length === 0) {
       tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-stone-500">ยังไม่มีรายชื่อผู้มีสิทธิ์ประเมินในตาราง Users</td></tr>';
+      renderPaginationBar('usersManagePaginationBar', 0, 1, ADMIN_TABLE_PAGE_SIZE, 'changeUsersManagePage');
       return;
     }
 
-    tbody.innerHTML = list.map(u => {
+    const totalPages = Math.max(1, Math.ceil(list.length / ADMIN_TABLE_PAGE_SIZE));
+    if (AppState.usersManagePage > totalPages) AppState.usersManagePage = totalPages;
+    if (AppState.usersManagePage < 1) AppState.usersManagePage = 1;
+    const startIdx = (AppState.usersManagePage - 1) * ADMIN_TABLE_PAGE_SIZE;
+    const pageItems = list.slice(startIdx, startIdx + ADMIN_TABLE_PAGE_SIZE);
+
+    tbody.innerHTML = pageItems.map(u => {
       const statusBtn = u.is_active
         ? `<button type="button" onclick="handleToggleUserActive('${escapeHtml(u.email)}', false)" class="px-2.5 py-1 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-semibold cursor-pointer">เปิดใช้งาน</button>`
         : `<button type="button" onclick="handleToggleUserActive('${escapeHtml(u.email)}', true)" class="px-2.5 py-1 rounded-full bg-stone-200 hover:bg-stone-300 text-stone-700 text-xs font-semibold cursor-pointer">ระงับสิทธิ์</button>`;
@@ -2705,6 +3064,7 @@
         </tr>
       `;
     }).join('');
+    renderPaginationBar('usersManagePaginationBar', list.length, AppState.usersManagePage, ADMIN_TABLE_PAGE_SIZE, 'changeUsersManagePage');
   }
 
   function editAdminUserRow(email) {
@@ -2765,6 +3125,7 @@
       setLoading(false);
       if (res && res.success) {
         if (AppState.adminData) AppState.adminData.users = res.users || [];
+        if (AppState.adminRawData) AppState.adminRawData.users = res.users || [];
         renderUsersManageTable(res.users || []);
         resetAdminUserForm();
         Swal.fire({ icon: 'success', title: 'บันทึกสำเร็จ', text: res.message, timer: 2000, showConfirmButton: false });
@@ -2786,6 +3147,7 @@
       setLoading(false);
       if (res && res.success) {
         if (AppState.adminData) AppState.adminData.users = res.users || [];
+        if (AppState.adminRawData) AppState.adminRawData.users = res.users || [];
         renderUsersManageTable(res.users || []);
       } else if (res && res.unauthorized) {
         forceAdminSessionExpiredLogout(res.message);
@@ -2816,6 +3178,7 @@
       setLoading(false);
       if (res && res.success) {
         if (AppState.adminData) AppState.adminData.users = res.users || [];
+        if (AppState.adminRawData) AppState.adminRawData.users = res.users || [];
         renderUsersManageTable(res.users || []);
       } else if (res && res.unauthorized) {
         forceAdminSessionExpiredLogout(res.message);
@@ -2828,7 +3191,13 @@
     }
   }
 
-  function downloadUsersTemplate() {
+  async function downloadUsersTemplate() {
+    try {
+      await ensureXlsxLoaded();
+    } catch (loadErr) {
+      Swal.fire({ icon: 'error', title: 'โหลดไลบรารี Excel ไม่สำเร็จ', text: loadErr.message });
+      return;
+    }
     const sample = [
       { email: 'mentor1@gmail.com', title: 'นาง', name: 'สมศรี สอนดี', role: 'ครูพี่เลี้ยง', is_active: true },
       { email: 'mentor2@school.ac.th', title: 'นาย', name: 'สมชาย รักเรียน', role: 'ครูพี่เลี้ยง', is_active: true }
@@ -2840,9 +3209,15 @@
     XLSX.writeFile(wb, 'แม่แบบรายชื่อครูพี่เลี้ยง_Users_ARU-SPC.xlsx');
   }
 
-  function handleUsersFileSelected(event) {
+  async function handleUsersFileSelected(event) {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
+    try {
+      await ensureXlsxLoaded();
+    } catch (loadErr) {
+      Swal.fire({ icon: 'error', title: 'โหลดไลบรารี Excel ไม่สำเร็จ', text: loadErr.message });
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = function (e) {
@@ -2908,6 +3283,7 @@
       if (res && res.success) {
         clearUsersUploadPreview();
         if (AppState.adminData) AppState.adminData.users = res.users || [];
+        if (AppState.adminRawData) AppState.adminRawData.users = res.users || [];
         renderUsersManageTable(res.users || []);
         Swal.fire({
           icon: 'success',
@@ -3425,6 +3801,7 @@
       setLoading(false);
       if (res && res.success) {
         if (AppState.adminData) AppState.adminData.usersAru = res.usersAru || [];
+        if (AppState.adminRawData) AppState.adminRawData.usersAru = res.usersAru || [];
         renderUsersAruManageTable(res.usersAru || []);
         resetAdminUserAruForm();
         Swal.fire({ icon: 'success', title: 'บันทึกสำเร็จ', text: res.message, timer: 2500, showConfirmButton: false });
@@ -3439,6 +3816,12 @@
     }
   }
 
+  function changeUsersAruPage(pageNum) {
+    AppState.usersAruPage = Math.max(1, Number(pageNum) || 1);
+    const list = (AppState.adminData && AppState.adminData.usersAru) || [];
+    renderUsersAruManageTable(list);
+  }
+
   function renderUsersAruManageTable(list) {
     const tbody = document.getElementById('usersAruManageTableBody');
     const badge = document.getElementById('usersAruCountBadge');
@@ -3447,10 +3830,17 @@
 
     if (!list || list.length === 0) {
       tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-stone-500">ยังไม่มีรายชื่ออาจารย์นิเทศก์ในตาราง UserARU</td></tr>';
+      renderPaginationBar('usersAruPaginationBar', 0, 1, ADMIN_TABLE_PAGE_SIZE, 'changeUsersAruPage');
       return;
     }
 
-    tbody.innerHTML = list.map(u => {
+    const totalPages = Math.max(1, Math.ceil(list.length / ADMIN_TABLE_PAGE_SIZE));
+    if (AppState.usersAruPage > totalPages) AppState.usersAruPage = totalPages;
+    if (AppState.usersAruPage < 1) AppState.usersAruPage = 1;
+    const startIdx = (AppState.usersAruPage - 1) * ADMIN_TABLE_PAGE_SIZE;
+    const pageItems = list.slice(startIdx, startIdx + ADMIN_TABLE_PAGE_SIZE);
+
+    tbody.innerHTML = pageItems.map(u => {
       const statusBtn = u.is_active
         ? `<button type="button" onclick="handleToggleUserAruActive('${escapeHtml(u.email)}', false)" class="px-2.5 py-1 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-semibold cursor-pointer">เปิดใช้งาน</button>`
         : `<button type="button" onclick="handleToggleUserAruActive('${escapeHtml(u.email)}', true)" class="px-2.5 py-1 rounded-full bg-stone-200 hover:bg-stone-300 text-stone-700 text-xs font-semibold cursor-pointer">ระงับสิทธิ์</button>`;
@@ -3476,9 +3866,16 @@
         </tr>
       `;
     }).join('');
+    renderPaginationBar('usersAruPaginationBar', list.length, AppState.usersAruPage, ADMIN_TABLE_PAGE_SIZE, 'changeUsersAruPage');
   }
 
-  function downloadUsersAruTemplate() {
+  async function downloadUsersAruTemplate() {
+    try {
+      await ensureXlsxLoaded();
+    } catch (loadErr) {
+      Swal.fire({ icon: 'error', title: 'โหลดไลบรารี Excel ไม่สำเร็จ', text: loadErr.message });
+      return;
+    }
     const sample = [
       {
         email: 'supervisor1@aru.ac.th',
@@ -3509,9 +3906,15 @@
     XLSX.writeFile(wb, 'แม่แบบรายชื่อตั้งต้น_UserARU_ARU-SPC.xlsx');
   }
 
-  function handleUsersAruFileSelected(event) {
+  async function handleUsersAruFileSelected(event) {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
+    try {
+      await ensureXlsxLoaded();
+    } catch (loadErr) {
+      Swal.fire({ icon: 'error', title: 'โหลดไลบรารี Excel ไม่สำเร็จ', text: loadErr.message });
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = function (e) {
@@ -3566,7 +3969,8 @@
 
         const previewBody = document.getElementById('usersAruUploadPreviewBody');
         if (previewBody) {
-          previewBody.innerHTML = parsed.map(item => {
+          const previewSlice = parsed.slice(0, 50);
+          previewBody.innerHTML = previewSlice.map(item => {
             const isAct = item.is_active === ''
               ? true
               : ['true', '1', 'yes', 'y', 'active', 'ใช้งาน', 'เปิดใช้งาน'].includes(String(item.is_active).trim().toLowerCase());
@@ -3582,7 +3986,7 @@
                 <td class="text-center">${actBadge}</td>
               </tr>
             `;
-          }).join('');
+          }).join('') + (parsed.length > 50 ? `<tr><td colspan="5" class="text-center text-stone-500 py-2">... และอีก ${parsed.length - 50} รายชื่อ ...</td></tr>` : '');
         }
 
         document.getElementById('usersAruUploadPreviewBox').classList.remove('hidden');
@@ -3627,6 +4031,7 @@
       if (res && res.success) {
         clearUsersAruUploadPreview();
         if (AppState.adminData) AppState.adminData.usersAru = res.usersAru || [];
+        if (AppState.adminRawData) AppState.adminRawData.usersAru = res.usersAru || [];
         renderUsersAruManageTable(res.usersAru || []);
         Swal.fire({
           icon: 'success',
@@ -3651,6 +4056,7 @@
       setLoading(false);
       if (res && res.success) {
         if (AppState.adminData) AppState.adminData.usersAru = res.usersAru || [];
+        if (AppState.adminRawData) AppState.adminRawData.usersAru = res.usersAru || [];
         renderUsersAruManageTable(res.usersAru || []);
       } else if (res && res.unauthorized) {
         forceAdminSessionExpiredLogout(res.message);
@@ -3681,6 +4087,7 @@
       setLoading(false);
       if (res && res.success) {
         if (AppState.adminData) AppState.adminData.usersAru = res.usersAru || [];
+        if (AppState.adminRawData) AppState.adminRawData.usersAru = res.usersAru || [];
         renderUsersAruManageTable(res.usersAru || []);
       } else if (res && res.unauthorized) {
         forceAdminSessionExpiredLogout(res.message);

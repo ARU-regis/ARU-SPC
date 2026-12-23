@@ -176,6 +176,69 @@ var NID_KEY_PROP = 'NID_ENCRYPTION_KEY';
 var _nidKeyPairCache = {};
 var _nidDecryptCache = {};
 var _nidIvSeq = 0;
+var _masterKeyMemo = null;
+var _cachedSpreadsheet = null;
+var _sheetsVerifiedInExec = false;
+var _execDataCache = {
+  students: null,
+  users: null,
+  usersAru: null,
+  evals: null
+};
+
+var DATA_VER_KEYS = {
+  STUDENTS: 'ARU_SPC_VER_STUDENTS',
+  EVALS: 'ARU_SPC_VER_EVALS',
+  USERS: 'ARU_SPC_VER_USERS',
+  USER_ARU: 'ARU_SPC_VER_USER_ARU',
+  CONFIG: 'ARU_SPC_VER_CONFIG'
+};
+
+function getDataVersion_(domain) {
+  try {
+    if (typeof CacheService === 'undefined' || !CacheService.getScriptCache) return '0';
+    var key = DATA_VER_KEYS[domain] || ('ARU_SPC_VER_' + domain);
+    return CacheService.getScriptCache().get(key) || '0';
+  } catch (e) {
+    return '0';
+  }
+}
+
+function bumpDataVersion_(domain) {
+  invalidateExecDataCache_(domain);
+  try {
+    if (typeof CacheService === 'undefined' || !CacheService.getScriptCache) return;
+    var key = DATA_VER_KEYS[domain] || ('ARU_SPC_VER_' + domain);
+    CacheService.getScriptCache().put(key, String(new Date().getTime()), 21600);
+  } catch (e) {
+    // ignore
+  }
+}
+
+function invalidateExecDataCache_(domain) {
+  if (!domain || domain === 'ALL') {
+    _execDataCache.students = null;
+    _execDataCache.users = null;
+    _execDataCache.usersAru = null;
+    _execDataCache.evals = null;
+    return;
+  }
+  if (domain === 'STUDENTS') _execDataCache.students = null;
+  if (domain === 'USERS') _execDataCache.users = null;
+  if (domain === 'USER_ARU') _execDataCache.usersAru = null;
+  if (domain === 'EVALS') _execDataCache.evals = null;
+}
+
+function resetSpreadsheetMemo_() {
+  _cachedSpreadsheet = null;
+  _sheetsVerifiedInExec = false;
+  invalidateExecDataCache_('ALL');
+  try {
+    if (typeof CacheService !== 'undefined' && CacheService.getScriptCache) {
+      CacheService.getScriptCache().remove('SHEETS_READY_USERS_V3');
+    }
+  } catch (e) {}
+}
 
 function bytesToHex_(bytes) {
   var out = [];
@@ -241,17 +304,21 @@ function constantTimeEqual_(a, b) {
 
 /**
  * ดึงหรือสร้าง Master Key 256-bit (เก็บแยกใน ScriptProperties เท่านั้น ไม่อยู่ใน Google Sheet)
+ * แคชไว้ในหน่วยความจำระหว่างการทำงานเพื่อลดการเรียก PropertiesService ซ้ำซ้อน
  */
 function getOrCreateMasterKey_(masterKeyOverride) {
   if (masterKeyOverride) return String(masterKeyOverride);
+  if (_masterKeyMemo) return _masterKeyMemo;
   if (typeof PropertiesService !== 'undefined' && PropertiesService.getScriptProperties) {
     var props = PropertiesService.getScriptProperties();
     var existing = props.getProperty(NID_KEY_PROP);
     if (existing && existing.length >= 32) {
+      _masterKeyMemo = existing;
       return existing;
     }
     var newKey = sha256Hex_(randomTokenSeed_() + '|' + randomTokenSeed_());
     props.setProperty(NID_KEY_PROP, newKey);
+    _masterKeyMemo = newKey;
     return newKey;
   }
   return 'TEST_LOCAL_FALLBACK_MASTER_KEY_256BIT_ONLY_FOR_UNIT_TEST';
@@ -484,6 +551,12 @@ function encryptAllExistingNationalIds_() {
       }
     }
 
+    if (newlyEncrypted > 0) {
+      bumpDataVersion_('STUDENTS');
+      bumpDataVersion_('EVALS');
+      bumpDataVersion_('USER_ARU');
+    }
+
     return {
       success: true,
       newlyEncrypted: newlyEncrypted,
@@ -554,14 +627,20 @@ function calculateEvaluationScores(scoresObj) {
 
 /**
  * คืนค่า Spreadsheet ฐานข้อมูล (รองรับทั้ง Container-bound และ Standalone Script)
+ * มีการแคชอ้างอิงไว้ในหน่วยความจำระหว่างการประมวลผล เพื่อไม่ต้องเปิดไฟล์ซ้ำหลายครั้ง
  */
 function getSpreadsheet() {
+  if (_cachedSpreadsheet) {
+    return _cachedSpreadsheet;
+  }
+
   // 1. ตรวจสอบว่ามีการตั้งค่า SPREADSHEET_ID ไว้ใน ScriptProperties หรือไม่
   var props = PropertiesService.getScriptProperties();
   var savedId = props.getProperty('SPREADSHEET_ID');
   if (savedId) {
     try {
-      return SpreadsheetApp.openById(savedId);
+      _cachedSpreadsheet = SpreadsheetApp.openById(savedId);
+      return _cachedSpreadsheet;
     } catch (err) {
       Logger.log('ไม่สามารถเปิด Spreadsheet จาก SPREADSHEET_ID เดิมได้: ' + err.message);
     }
@@ -571,6 +650,7 @@ function getSpreadsheet() {
   try {
     var active = SpreadsheetApp.getActiveSpreadsheet();
     if (active) {
+      _cachedSpreadsheet = active;
       return active;
     }
   } catch (err2) {
@@ -580,7 +660,28 @@ function getSpreadsheet() {
   // 3. หากเป็น Standalone Script และยังไม่มี Sheet ให้สร้างไฟล์ฐานข้อมูลให้อัตโนมัติ
   var created = SpreadsheetApp.create('ฐานข้อมูลระบบประเมินสมรรถนะวิชาชีพครู_ARU-SPC');
   props.setProperty('SPREADSHEET_ID', created.getId());
+  _cachedSpreadsheet = created;
   return created;
+}
+
+/**
+ * คืนค่า Spreadsheet อย่างรวดเร็ว (ข้ามการรัน ensureSheetsExist ซ้ำหากตรวจโครงสร้างแล้วใน Cache)
+ */
+function getDatabaseSpreadsheet_() {
+  if (_sheetsVerifiedInExec) {
+    return getSpreadsheet();
+  }
+  try {
+    if (typeof CacheService !== 'undefined' && CacheService.getScriptCache) {
+      if (CacheService.getScriptCache().get('SHEETS_READY_USERS_V3') === '1') {
+        _sheetsVerifiedInExec = true;
+        return getSpreadsheet();
+      }
+    }
+  } catch (e) {
+    // fallback to ensureSheetsExist
+  }
+  return ensureSheetsExist();
 }
 
 /**
@@ -645,9 +746,10 @@ function migrateStudentsSheetIfNeeded_(studentSheet) {
     return;
   }
 
-  var h5 = String(studentSheet.getRange(1, 5).getDisplayValue() || '').trim();
-  var h6 = String(studentSheet.getRange(1, 6).getDisplayValue() || '').trim();
-  var h8 = String(studentSheet.getRange(1, 8).getDisplayValue() || '').trim();
+  var headerRow = studentSheet.getRange(1, 1, 1, Math.max(Math.min(lastCol, 10), 8)).getDisplayValues()[0];
+  var h5 = String(headerRow[4] || '').trim();
+  var h6 = String(headerRow[5] || '').trim();
+  var h8 = String(headerRow[7] || '').trim();
 
   // หากยังเป็นโครงสร้างเดิม (คอลัมน์ 5 เป็น "ชื่อ-นามสกุล" และยังไม่มีคอลัมน์ "หมู่เรียน")
   if (h5 === 'ชื่อ-นามสกุล' && h8 !== 'หมู่เรียน') {
@@ -853,6 +955,13 @@ function ensureSheetsExist() {
     }
   }
 
+  _sheetsVerifiedInExec = true;
+  try {
+    if (typeof CacheService !== 'undefined' && CacheService.getScriptCache) {
+      CacheService.getScriptCache().put('SHEETS_READY_USERS_V3', '1', 21600);
+    }
+  } catch (e) {}
+
   return ss;
 }
 
@@ -936,11 +1045,19 @@ function parseAllowedRoles(roleVal) {
  * อ่านข้อมูลผู้มีสิทธิ์ประเมินทั้งหมดจากชีต Users (email, title, name, role, is_active)
  */
 function readAllUsers_() {
-  var ss = ensureSheetsExist();
+  if (_execDataCache.users !== null) return _execDataCache.users;
+  var ss = getDatabaseSpreadsheet_();
   var sheet = ss.getSheetByName(SHEET_NAMES.USERS);
-  if (!sheet) return [];
+  if (!sheet) {
+    ss = ensureSheetsExist();
+    sheet = ss.getSheetByName(SHEET_NAMES.USERS);
+    if (!sheet) return [];
+  }
   var lastRow = sheet.getLastRow();
-  if (lastRow < 2) return [];
+  if (lastRow < 2) {
+    _execDataCache.users = [];
+    return _execDataCache.users;
+  }
 
   var values = sheet.getRange(2, 1, lastRow - 1, USER_HEADERS.length).getDisplayValues();
   var list = [];
@@ -963,6 +1080,7 @@ function readAllUsers_() {
       is_active: active
     });
   }
+  _execDataCache.users = list;
   return list;
 }
 
@@ -980,17 +1098,26 @@ function filterAruSupervisorRoles(roleVal) {
  * อ่านข้อมูลบัญชีอาจารย์นิเทศก์ทั้งหมดจากชีต UserARU
  */
 function readAllUserAru_() {
-  var ss = ensureSheetsExist();
+  if (_execDataCache.usersAru !== null) return _execDataCache.usersAru;
+  var ss = getDatabaseSpreadsheet_();
   var sheet = ss.getSheetByName(SHEET_NAMES.USER_ARU);
-  if (!sheet) return [];
+  if (!sheet) {
+    ss = ensureSheetsExist();
+    sheet = ss.getSheetByName(SHEET_NAMES.USER_ARU);
+    if (!sheet) return [];
+  }
   var lastRow = sheet.getLastRow();
-  if (lastRow < 2) return [];
+  if (lastRow < 2) {
+    _execDataCache.usersAru = [];
+    return _execDataCache.usersAru;
+  }
 
   var values = sheet.getRange(2, 1, lastRow - 1, USER_ARU_HEADERS.length).getDisplayValues();
   var list = [];
   for (var i = 0; i < values.length; i++) {
     var row = values[i];
-    var nid = decryptNationalId(row[0]);
+    var rawNid = String(row[0] || '').trim();
+    var nid = rawNid ? decryptNationalId(rawNid) : '';
     var email = normalizeEmail(row[3]);
     if (!nid && !email) continue;
     var title = String(row[4] || '').trim();
@@ -1002,8 +1129,10 @@ function readAllUserAru_() {
     }
     list.push({
       rowNumber: i + 2,
+      raw_national_id: rawNid,
+      is_encrypted: rawNid ? isEncryptedNationalId(rawNid) : true,
       national_id: nid,
-      national_id_masked: String(row[1] || '').trim() || maskNationalId(nid),
+      national_id_masked: String(row[1] || '').trim() || (nid ? maskNationalId(nid) : ''),
       password_hash: String(row[2] || '').trim(),
       email: email,
       title: title,
@@ -1015,6 +1144,7 @@ function readAllUserAru_() {
       updated_at: String(row[8] || '').trim()
     });
   }
+  _execDataCache.usersAru = list;
   return list;
 }
 
@@ -1067,18 +1197,26 @@ function findUserByEmail_(email) {
  * อ่านข้อมูลนักศึกษาทั้งหมดจากชีต Students (10 คอลัมน์)
  */
 function readAllStudents_() {
-  var ss = ensureSheetsExist();
+  if (_execDataCache.students !== null) return _execDataCache.students;
+  var ss = getDatabaseSpreadsheet_();
   var sheet = ss.getSheetByName(SHEET_NAMES.STUDENTS);
+  if (!sheet) {
+    ss = ensureSheetsExist();
+    sheet = ss.getSheetByName(SHEET_NAMES.STUDENTS);
+    if (!sheet) return [];
+  }
   var lastRow = sheet.getLastRow();
   if (lastRow < 2) {
-    return [];
+    _execDataCache.students = [];
+    return _execDataCache.students;
   }
 
   var values = sheet.getRange(2, 1, lastRow - 1, STUDENT_HEADERS.length).getDisplayValues();
   var list = [];
   for (var i = 0; i < values.length; i++) {
     var row = values[i];
-    var nid = decryptNationalId(row[2]);
+    var rawNid = String(row[2] || '').trim();
+    var nid = rawNid ? decryptNationalId(rawNid) : '';
     var firstName = String(row[4] || '').trim();
     var lastName = String(row[5] || '').trim();
     var fullName = (firstName + (lastName ? ' ' + lastName : '')).trim();
@@ -1087,6 +1225,8 @@ function readAllStudents_() {
       rowNumber: i + 2,
       academic_year: String(row[0] || '').trim(),
       student_id: String(row[1] || '').trim(),
+      raw_national_id: rawNid,
+      is_encrypted: rawNid ? isEncryptedNationalId(rawNid) : true,
       national_id: nid,
       prefix: String(row[3] || '').trim(),
       first_name: firstName,
@@ -1098,6 +1238,7 @@ function readAllStudents_() {
       updated_at: String(row[9] || '').trim()
     });
   }
+  _execDataCache.students = list;
   return list;
 }
 
@@ -1110,7 +1251,10 @@ function readEvaluationsFromSheet_(sheet, fallbackType) {
   var lastCol = sheet.getLastColumn();
   if (lastRow < 2 || lastCol < 54) return [];
 
-  var headerRow = sheet.getRange(1, 1, 1, Math.min(lastCol, 15)).getDisplayValues()[0].map(function (h) {
+  var readCols = Math.min(lastCol, EVALUATION_HEADERS.length + 1);
+  // อ่านหัวตารางพร้อมข้อมูลทั้งหมดใน 1 ครั้งเพื่อลดการเรียก Google Sheets RPC
+  var allValues = sheet.getRange(1, 1, lastRow, readCols).getDisplayValues();
+  var headerRow = allValues[0].slice(0, Math.min(readCols, 15)).map(function (h) {
     return String(h || '').trim();
   });
   var hasTypeCol = headerRow[8] === 'ประเภทผู้ประเมิน';
@@ -1119,14 +1263,11 @@ function readEvaluationsFromSheet_(sheet, fallbackType) {
   var typeOffset = hasTypeCol ? 1 : 0;
   var orgOffset = hasOrgCol ? 1 : 0;
   var metaCols = 17 + typeOffset + orgOffset; // ปัจจุบัน: 17 + 1 + 0 = 18 คอลัมน์
-  var readCols = Math.min(lastCol, metaCols + QUESTION_KEYS.length + 12);
-
-  var values = sheet.getRange(2, 1, lastRow - 1, readCols).getDisplayValues();
   var sheetName = sheet.getName();
   var list = [];
 
-  for (var i = 0; i < values.length; i++) {
-    var r = values[i];
+  for (var i = 1; i < allValues.length; i++) {
+    var r = allValues[i];
     if (!r[0]) continue;
 
     var evalType = hasTypeCol ? (String(r[8] || '').trim() || fallbackType) : fallbackType;
@@ -1139,14 +1280,17 @@ function readEvaluationsFromSheet_(sheet, fallbackType) {
     }
 
     var idxBase = scoreStartIdx + QUESTION_KEYS.length; // ปัจจุบัน: 43
+    var rawNid = String(r[4] || '').trim();
     list.push({
-      rowNumber: i + 2,
+      rowNumber: i + 1,
       sheet_name: sheetName,
       eval_id: String(r[0] || ''),
       timestamp: String(r[1] || ''),
       academic_year: String(r[2] || '').trim(),
       student_id: String(r[3] || '').trim(),
-      national_id: decryptNationalId(r[4]),
+      raw_national_id: rawNid,
+      is_encrypted: rawNid ? isEncryptedNationalId(rawNid) : true,
+      national_id: rawNid ? decryptNationalId(rawNid) : '',
       student_name: String(r[5] || '').trim(),
       major: String(r[6] || '').trim(),
       faculty: String(r[7] || '').trim(),
@@ -1183,7 +1327,8 @@ function readEvaluationsFromSheet_(sheet, fallbackType) {
  * อ่านข้อมูลผลการประเมินทั้งหมดรวมจากทุกชีตประเภทผู้ประเมิน
  */
 function readAllEvaluations_() {
-  var ss = ensureSheetsExist();
+  if (_execDataCache.evals !== null) return _execDataCache.evals;
+  var ss = getDatabaseSpreadsheet_();
   var all = [];
 
   for (var t = 0; t < EVALUATOR_TYPES.length; t++) {
@@ -1200,7 +1345,79 @@ function readAllEvaluations_() {
     all = all.concat(readEvaluationsFromSheet_(legacySheet, 'ไม่ระบุประเภท'));
   }
 
+  _execDataCache.evals = all;
   return all;
+}
+
+/**
+ * อ่านเฉพาะประวัติสรุปการประเมินของเลขบัตรประชาชนเป้าหมาย (เร็วกว่า readAllEvaluations_ เพราะข้ามการแตกคะแนน 25 ข้อของคนอื่น)
+ */
+function readEvalSummariesForNationalId_(cleanId) {
+  var ss = getDatabaseSpreadsheet_();
+  var sheetsToScan = [];
+  for (var t = 0; t < EVALUATOR_TYPES.length; t++) {
+    var s = ss.getSheetByName(EVALUATOR_TYPES[t]);
+    if (s) sheetsToScan.push({ sheet: s, fallbackType: EVALUATOR_TYPES[t] });
+  }
+  var legacySheet = ss.getSheetByName(SHEET_NAMES.LEGACY_EVALUATIONS);
+  if (legacySheet && legacySheet.getLastRow() >= 2) {
+    sheetsToScan.push({ sheet: legacySheet, fallbackType: 'ไม่ระบุประเภท' });
+  }
+
+  var evalMap = {};
+  var evalByYearAndType = {};
+
+  for (var idx = 0; idx < sheetsToScan.length; idx++) {
+    var sheet = sheetsToScan[idx].sheet;
+    var fallbackType = sheetsToScan[idx].fallbackType;
+    var lastRow = sheet.getLastRow();
+    var lastCol = sheet.getLastColumn();
+    if (lastRow < 2 || lastCol < 54) continue;
+
+    var readCols = Math.min(lastCol, EVALUATION_HEADERS.length + 1);
+    var allValues = sheet.getRange(1, 1, lastRow, readCols).getDisplayValues();
+    var headerRow = allValues[0].slice(0, Math.min(readCols, 15)).map(function (h) {
+      return String(h || '').trim();
+    });
+    var hasTypeCol = headerRow[8] === 'ประเภทผู้ประเมิน';
+    var hasOrgCol = headerRow.indexOf('ชื่อหน่วยงาน') !== -1;
+    var typeOffset = hasTypeCol ? 1 : 0;
+    var orgOffset = hasOrgCol ? 1 : 0;
+    var metaCols = 17 + typeOffset + orgOffset;
+    var schoolStartIdx = 10 + typeOffset + orgOffset;
+    var totalScoreIdx = metaCols + QUESTION_KEYS.length + 10;
+
+    for (var i = 1; i < allValues.length; i++) {
+      var r = allValues[i];
+      if (!r[0]) continue;
+      var rawNid = String(r[4] || '').trim();
+      if (!rawNid) continue;
+      if (decryptNationalId(rawNid) !== cleanId) continue;
+
+      var acadYear = String(r[2] || '').trim() || 'ALL';
+      var evalType = hasTypeCol ? (String(r[8] || '').trim() || fallbackType) : fallbackType;
+      var evPrefix = String(r[8 + typeOffset] || '').trim();
+      var evName = String(r[9 + typeOffset] || '').trim();
+      var summaryItem = {
+        eval_id: String(r[0] || ''),
+        timestamp: String(r[1] || ''),
+        evaluator_type: evalType,
+        evaluator_name: (evPrefix + ' ' + evName).trim(),
+        school_name: String(r[schoolStartIdx] || '').trim(),
+        total_score: Number(r[totalScoreIdx]) || 0
+      };
+
+      if (!evalMap[acadYear]) evalMap[acadYear] = [];
+      evalMap[acadYear].push(summaryItem);
+
+      if (!evalByYearAndType[acadYear]) evalByYearAndType[acadYear] = {};
+      var tKey = evalType || 'ไม่ระบุประเภท';
+      if (!evalByYearAndType[acadYear][tKey]) evalByYearAndType[acadYear][tKey] = [];
+      evalByYearAndType[acadYear][tKey].push(summaryItem);
+    }
+  }
+
+  return { evalMap: evalMap, evalByYearAndType: evalByYearAndType };
 }
 
 /**
@@ -1222,6 +1439,7 @@ function findExistingEvaluationsForType(evaluations, nationalId, academicYear, e
 
 /**
  * ค้นหานักศึกษาด้วยเลขบัตรประจำตัวประชาชน พร้อมตรวจสอบสิทธิ์ผู้ประเมินจาก Email OTP และตรวจสอบข้อมูลในชีตของประเภทผู้ประเมินที่เลือก
+ * มีแคชแบบ Keyed-Hash (ไม่เก็บเลขบัตรจริง) เพื่อเร่งความเร็วในการค้นหาซ้ำและสลับประเภทผู้ประเมิน
  */
 function findStudentByNationalId(nationalId, evaluatorType, evalToken) {
   try {
@@ -1249,69 +1467,99 @@ function findStudentByNationalId(nationalId, evaluatorType, evalToken) {
         message: 'บัญชีของท่านได้รับสิทธิ์ประเมินเฉพาะประเภท: ' + auth.user.allowed_roles.join(', ')
       };
     }
-    var students = readAllStudents_();
-    var matched = students.filter(function (s) {
-      return s.national_id === cleanId;
-    });
 
-    if (matched.length === 0) {
-      return {
-        success: false,
-        message: 'ไม่พบข้อมูลนักศึกษาที่มีเลขบัตรประจำตัวประชาชน ' + maskNationalId(cleanId) + ' ในระบบ กรุณาตรวจสอบอีกครั้งหรือติดต่อผู้ดูแลระบบ'
-      };
+    // ตรวจสอบแคชระดับนักศึกษา (คีย์ใช้ HMAC ของเลขบัตร + เวอร์ชันข้อมูล และเก็บเฉพาะข้อมูลปิดบัง/เข้ารหัสแล้ว)
+    var lookupCacheKey = '';
+    var baseRecords = null;
+    try {
+      if (typeof CacheService !== 'undefined' && CacheService.getScriptCache) {
+        var verS = getDataVersion_('STUDENTS');
+        var verE = getDataVersion_('EVALS');
+        var idMac = bytesToHex_(hmacSha256Bytes_('STU_LKP:' + cleanId, getDerivedNidKeys_().macKey)).slice(0, 32);
+        lookupCacheKey = 'STU_LKP_' + verS + '_' + verE + '_' + idMac;
+        var cachedStr = CacheService.getScriptCache().get(lookupCacheKey);
+        if (cachedStr) {
+          baseRecords = JSON.parse(cachedStr);
+        }
+      }
+    } catch (cacheReadErr) {
+      baseRecords = null;
     }
 
-    // เรียงปีการศึกษาล่าสุดไว้ลำดับแรก
-    matched.sort(function (a, b) {
-      return String(b.academic_year).localeCompare(String(a.academic_year), 'th');
-    });
+    if (!baseRecords) {
+      var students = readAllStudents_();
+      var matched = students.filter(function (s) {
+        return s.national_id === cleanId;
+      });
 
-    // อ่านผลการประเมินจากทุกชีตประเภทผู้ประเมิน (และตรวจสอบชีตของประเภทที่ผู้ใช้งานเลือก)
-    var evals = readAllEvaluations_();
-    var evalMap = {};
-    var evalByYearAndType = {};
-    for (var i = 0; i < evals.length; i++) {
-      var e = evals[i];
-      if (e.national_id === cleanId) {
-        var key = e.academic_year || 'ALL';
-        if (!evalMap[key]) evalMap[key] = [];
-        var summaryItem = {
-          eval_id: e.eval_id,
-          timestamp: e.timestamp,
-          evaluator_type: e.evaluator_type,
-          evaluator_name: (e.evaluator_prefix + ' ' + e.evaluator_name).trim(),
-          school_name: e.school_name,
-          total_score: e.total_score
+      if (matched.length === 0) {
+        return {
+          success: false,
+          message: 'ไม่พบข้อมูลนักศึกษาที่มีเลขบัตรประจำตัวประชาชน ' + maskNationalId(cleanId) + ' ในระบบ กรุณาตรวจสอบอีกครั้งหรือติดต่อผู้ดูแลระบบ'
         };
-        evalMap[key].push(summaryItem);
+      }
 
-        if (!evalByYearAndType[key]) evalByYearAndType[key] = {};
-        var tName = e.evaluator_type || 'ไม่ระบุประเภท';
-        if (!evalByYearAndType[key][tName]) evalByYearAndType[key][tName] = [];
-        evalByYearAndType[key][tName].push(summaryItem);
+      // เรียงปีการศึกษาล่าสุดไว้ลำดับแรก
+      matched.sort(function (a, b) {
+        return String(b.academic_year).localeCompare(String(a.academic_year), 'th');
+      });
+
+      // อ่านเฉพาะสรุปประวัติการประเมินของนักศึกษาคนนี้ (ไม่ต้องแตกคะแนน 25 ข้อของคนอื่น)
+      var evalSummaryData = readEvalSummariesForNationalId_(cleanId);
+      var evalMap = evalSummaryData.evalMap;
+      var evalByYearAndType = evalSummaryData.evalByYearAndType;
+
+      baseRecords = matched.map(function (st) {
+        var history = evalMap[st.academic_year] || [];
+        var byType = evalByYearAndType[st.academic_year] || {};
+        var studentRef = (st.is_encrypted && st.raw_national_id) ? st.raw_national_id : encryptNationalId(st.national_id);
+
+        return {
+          academic_year: st.academic_year,
+          student_id: st.student_id,
+          masked_national_id: maskNationalId(st.national_id),
+          student_ref: studentRef,
+          prefix: st.prefix,
+          first_name: st.first_name,
+          last_name: st.last_name,
+          full_name: st.full_name,
+          display_name: (st.prefix ? st.prefix + ' ' : '') + st.full_name,
+          major: st.major,
+          section: st.section,
+          faculty: st.faculty,
+          previous_eval_count: history.length,
+          previous_evals: history,
+          evals_by_type: byType
+        };
+      });
+
+      if (lookupCacheKey) {
+        try {
+          CacheService.getScriptCache().put(lookupCacheKey, JSON.stringify(baseRecords), 180);
+        } catch (cacheWriteErr) {
+          // ignore cache size limit
+        }
       }
     }
 
-    var enriched = matched.map(function (st) {
-      var history = evalMap[st.academic_year] || [];
-      var byType = evalByYearAndType[st.academic_year] || {};
+    var enriched = baseRecords.map(function (rec) {
+      var byType = rec.evals_by_type || {};
       var selectedTypeEvals = selectedType ? (byType[selectedType] || []) : [];
-
       return {
-        academic_year: st.academic_year,
-        student_id: st.student_id,
-        masked_national_id: maskNationalId(st.national_id),
-        student_ref: encryptNationalId(st.national_id),
-        prefix: st.prefix,
-        first_name: st.first_name,
-        last_name: st.last_name,
-        full_name: st.full_name,
-        display_name: (st.prefix ? st.prefix + ' ' : '') + st.full_name,
-        major: st.major,
-        section: st.section,
-        faculty: st.faculty,
-        previous_eval_count: history.length,
-        previous_evals: history,
+        academic_year: rec.academic_year,
+        student_id: rec.student_id,
+        masked_national_id: rec.masked_national_id,
+        student_ref: rec.student_ref,
+        prefix: rec.prefix,
+        first_name: rec.first_name,
+        last_name: rec.last_name,
+        full_name: rec.full_name,
+        display_name: rec.display_name,
+        major: rec.major,
+        section: rec.section,
+        faculty: rec.faculty,
+        previous_eval_count: rec.previous_eval_count,
+        previous_evals: rec.previous_evals,
         evals_by_type: byType,
         selected_evaluator_type: selectedType,
         already_evaluated_in_selected_type: selectedTypeEvals.length > 0,
@@ -1421,23 +1669,31 @@ function submitEvaluation(payload, evalToken) {
     // คำนวณคะแนนรายหัวข้อย่อยและคะแนนรวม
     var calc = calculateEvaluationScores(payload.scores);
 
-    var ss = ensureSheetsExist();
-    var evalSheet = ensureEvaluationSheet_(ss, targetSheetName);
+    var ss = getDatabaseSpreadsheet_();
+    var evalSheet = ss.getSheetByName(targetSheetName);
+    if (!evalSheet) {
+      evalSheet = ensureEvaluationSheet_(ss, targetSheetName);
+    }
 
-    // ตรวจสอบในชีตของประเภทผู้ประเมินที่เลือกว่ามีการกรอกข้อมูลของนักศึกษาคนนี้ในปีการศึกษานี้แล้วหรือยัง
-    var existingInTargetSheet = readEvaluationsFromSheet_(evalSheet, targetSheetName);
-    var duplicates = findExistingEvaluationsForType(
-      existingInTargetSheet,
-      student.national_id,
-      student.academic_year,
-      targetSheetName
-    );
-    if (duplicates.length > 0) {
-      return {
-        success: false,
-        alreadyEvaluated: true,
-        message: 'มีการกรอกข้อมูลเรียบร้อยแล้ว (ประเภทผู้ประเมิน: ' + targetSheetName + ')'
-      };
+    // ตรวจสอบในชีตของประเภทผู้ประเมินที่เลือกแบบรวดเร็ว (อ่านเฉพาะคอลัมน์ 1-9 แทนการอ่านทั้ง 55 คอลัมน์)
+    var evalLastRow = evalSheet.getLastRow();
+    if (evalLastRow >= 2) {
+      var checkCols = Math.min(evalSheet.getLastColumn(), 9);
+      var dupRows = evalSheet.getRange(2, 1, evalLastRow - 1, checkCols).getDisplayValues();
+      for (var d = 0; d < dupRows.length; d++) {
+        var dr = dupRows[d];
+        if (!dr[0]) continue;
+        if (String(dr[2] || '').trim() !== student.academic_year) continue;
+        var rowType = checkCols >= 9 ? (String(dr[8] || '').trim() || targetSheetName) : targetSheetName;
+        if (rowType !== targetSheetName) continue;
+        if (decryptNationalId(dr[4]) === student.national_id) {
+          return {
+            success: false,
+            alreadyEvaluated: true,
+            message: 'มีการกรอกข้อมูลเรียบร้อยแล้ว (ประเภทผู้ประเมิน: ' + targetSheetName + ')'
+          };
+        }
+      }
     }
 
     var now = new Date();
@@ -1491,6 +1747,7 @@ function submitEvaluation(payload, evalToken) {
     // บังคับคอลัมน์ ปีการศึกษา, รหัสนักศึกษา, เลขบัตรประชาชน เป็น Plain Text
     evalSheet.getRange(nextRow, 3, 1, 3).setNumberFormat('@');
     evalSheet.getRange(nextRow, 1, 1, rowData.length).setValues([rowData]);
+    bumpDataVersion_('EVALS');
 
     return {
       success: true,

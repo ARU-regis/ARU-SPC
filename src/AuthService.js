@@ -312,6 +312,7 @@ function getEvaluatorSessionInfo_(token) {
 
 /**
  * ตรวจสอบว่าผู้ประเมินมีเซสชันถูกต้องและยังมีสิทธิ์ active (รองรับทั้ง Users และ UserARU)
+ * แคชผลตรวจสอบสิทธิ์แบบผูกกับเวอร์ชันชีต (ยกเลิกทันทีหากแอดมินแก้ไข/ระงับสิทธิ์) เพื่อลดการอ่านชีตซ้ำทุกครั้งที่ค้นหานักศึกษา
  */
 function requireActiveEvaluatorSession_(token) {
   var session = getEvaluatorSessionInfo_(token);
@@ -323,8 +324,29 @@ function requireActiveEvaluatorSession_(token) {
     };
   }
 
+  var isAruMode = session.auth_mode === 'aru_login';
+  var verDomain = isAruMode ? 'USER_ARU' : 'USERS';
+  var authCacheKey = '';
+  try {
+    var ver = getDataVersion_(verDomain);
+    authCacheKey = 'AUTH_USR_' + ver + '_' + (isAruMode ? 'ARU' : (session.auth_mode || 'OTP')) + '_' + sha256Hex_(session.email).slice(0, 24);
+    var cachedUserStr = CacheService.getScriptCache().get(authCacheKey);
+    if (cachedUserStr) {
+      var cachedUser = JSON.parse(cachedUserStr);
+      if (cachedUser && cachedUser.email) {
+        return {
+          ok: true,
+          session: session,
+          user: cachedUser
+        };
+      }
+    }
+  } catch (cacheErr) {
+    authCacheKey = '';
+  }
+
   // กรณีเข้าสู่ระบบผ่านบัญชี UserARU (อาจารย์นิเทศก์วิชาชีพครู/วิชาเอก เท่านั้น)
-  if (session.auth_mode === 'aru_login') {
+  if (isAruMode) {
     var aruUser = findUserAruByEmail_(session.email);
     if (!aruUser || !aruUser.is_active) {
       try { CacheService.getScriptCache().remove('EVAL_TOKEN_' + token); } catch (e) {}
@@ -336,18 +358,22 @@ function requireActiveEvaluatorSession_(token) {
     }
     var aruRoles = filterAruSupervisorRoles(aruUser.role);
     if (aruRoles.length === 0) aruRoles = ARU_SUPERVISOR_TYPES.slice();
+    var resolvedAruUser = {
+      auth_mode: 'aru_login',
+      email: aruUser.email,
+      title: aruUser.title || '',
+      name: aruUser.name || '',
+      display_name: aruUser.display_name,
+      role: aruRoles.join(', '),
+      allowed_roles: aruRoles
+    };
+    if (authCacheKey) {
+      try { CacheService.getScriptCache().put(authCacheKey, JSON.stringify(resolvedAruUser), 120); } catch (e) {}
+    }
     return {
       ok: true,
       session: session,
-      user: {
-        auth_mode: 'aru_login',
-        email: aruUser.email,
-        title: aruUser.title || '',
-        name: aruUser.name || '',
-        display_name: aruUser.display_name,
-        role: aruRoles.join(', '),
-        allowed_roles: aruRoles
-      }
+      user: resolvedAruUser
     };
   }
 
@@ -366,18 +392,23 @@ function requireActiveEvaluatorSession_(token) {
     ? ['ครูพี่เลี้ยง']
     : (user.allowed_roles || EVALUATOR_TYPES.slice());
 
+  var resolvedOtpUser = {
+    auth_mode: session.auth_mode || 'mentor_otp',
+    email: user.email,
+    title: user.title || '',
+    name: user.name || '',
+    display_name: user.display_name,
+    role: effectiveRoles.join(', '),
+    allowed_roles: effectiveRoles
+  };
+  if (authCacheKey) {
+    try { CacheService.getScriptCache().put(authCacheKey, JSON.stringify(resolvedOtpUser), 120); } catch (e) {}
+  }
+
   return {
     ok: true,
     session: session,
-    user: {
-      auth_mode: session.auth_mode || 'mentor_otp',
-      email: user.email,
-      title: user.title || '',
-      name: user.name || '',
-      display_name: user.display_name,
-      role: effectiveRoles.join(', '),
-      allowed_roles: effectiveRoles
-    }
+    user: resolvedOtpUser
   };
 }
 
@@ -724,8 +755,12 @@ function completeAruRegistration(payload) {
     var pwHash = hashUserAruPassword(password);
     var nowStr = formatDateTimeThai_(new Date());
 
-    var ss = ensureSheetsExist();
+    var ss = getDatabaseSpreadsheet_();
     var sheet = ss.getSheetByName(SHEET_NAMES.USER_ARU);
+    if (!sheet) {
+      ss = ensureSheetsExist();
+      sheet = ss.getSheetByName(SHEET_NAMES.USER_ARU);
+    }
     var targetRow = check.source === 'UserARU' && check.rowNumber ? check.rowNumber : (sheet.getLastRow() + 1);
     sheet.getRange(targetRow, 1, 1, 7).setNumberFormat('@');
     sheet.getRange(targetRow, 9, 1, 1).setNumberFormat('@');
@@ -740,6 +775,7 @@ function completeAruRegistration(payload) {
       true,
       nowStr
     ]]);
+    bumpDataVersion_('USER_ARU');
 
     var sessionRes = issueEvaluatorSession_({
       email: email,
@@ -888,8 +924,12 @@ function resetAruPasswordWithOtp(emailInput, otpInput, newPassword) {
     }
 
     lock.waitLock(15000);
-    var ss = ensureSheetsExist();
+    var ss = getDatabaseSpreadsheet_();
     var sheet = ss.getSheetByName(SHEET_NAMES.USER_ARU);
+    if (!sheet) {
+      ss = ensureSheetsExist();
+      sheet = ss.getSheetByName(SHEET_NAMES.USER_ARU);
+    }
     var lastRow = sheet.getLastRow();
     if (lastRow < 2) return { success: false, message: 'ไม่พบบัญชีในระบบ' };
 
@@ -899,6 +939,7 @@ function resetAruPasswordWithOtp(emailInput, otpInput, newPassword) {
         var newHash = hashUserAruPassword(pw);
         sheet.getRange(i + 2, 3).setNumberFormat('@').setValue(newHash);
         sheet.getRange(i + 2, 9).setNumberFormat('@').setValue(formatDateTimeThai_(new Date()));
+        bumpDataVersion_('USER_ARU');
 
         // ล้างสถานะล็อกอินผิดหากมี
         var nid = decryptNationalId(rows[i][0]);
